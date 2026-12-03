@@ -92,7 +92,8 @@ function makeTransferFile(opts) {
     for (var i = 1; i < data.length; i++) {
       var r = data[i];
       if (String(r[col('확정상태')]) !== '확정') continue;
-      if (String(r[col('이체파일')] || '') || String(r[col('지급상태')] || '')) continue; // 이미 처리
+      var refix = String(r[col('지급상태')] || '') === '계좌수정됨';   // 2026-12-03: 입금 실패 → 계좌 고친 줄은 다시 이체
+      if (!refix && (String(r[col('이체파일')] || '') || String(r[col('지급상태')] || ''))) continue; // 이미 처리
       var rid = String(r[col('예약번호')]), date = fmtDate_(r[col('수거일')]);
       if (opts.dates && opts.dates.length && opts.dates.indexOf(date) < 0) continue;   // 2026-11-19: 하루치씩 정산
       var lr = ledgerRowFor_(lss, date, rid);
@@ -262,6 +263,9 @@ function onOpen() {
       .addItem('신한 다건이체 파일 만들기', 'menuMakeTransfer_')
       .addItem('이체 파일 입금완료 처리', 'menuMarkPaid_')
       .addItem('장부 금액 수식 채우기 (신청페이지 줄)', 'menuFillCalc_')
+      .addSeparator()
+      .addItem('예약 완료 알림톡 다시 보내기 (날짜 옮긴 고객)', 'menuRebook_')
+      .addItem('입금 실패 알림톡 보내기 (지급상태 입금실패, 안 보낸 것)', 'menuPayFail_')
       .addToUi();
   } catch (e) {}
 }

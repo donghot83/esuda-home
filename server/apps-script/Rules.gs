@@ -232,6 +232,27 @@
     };
   }
 
+  /**
+   * 2026-12-03 대표 요청: 은행을 잘못 고른 계좌(예: 1002로 시작하는 우리은행 번호에 '하나은행')로 입금이 실패해서
+   * 계좌번호 모양으로 은행을 짐작할 수 있을 때만, 고른 은행과 다르면 짐작한 은행 목록을 돌려준다. 모르면 [].
+   * (막지는 않음 — 신청 화면은 한 번 더 확인, 이체 파일은 빨간 줄로 표시)
+   */
+  var BANK_PATTERNS = [
+    [/^(3333|3355|3388|7777|7979)\d{9}$/, ['카카오뱅크']],            // 카카오뱅크 13자리
+    [/^(1002|1005|1006)\d{9}$/, ['우리은행']],                         // 우리은행 13자리
+    [/^100\d{9}$/, ['토스뱅크', '케이뱅크']],                            // 토스뱅크·케이뱅크 12자리
+    [/^(110|140)\d{9}$/, ['신한은행']],                                 // 신한은행 12자리
+    [/^(301|302|312|317|351|352|356)\d{10}$/, ['NH농협은행']]           // 농협 13자리
+  ];
+  function bankHint(bank, account) {
+    var a = digits(account);
+    if (!bank || !a) return [];
+    for (var i = 0; i < BANK_PATTERNS.length; i++) {
+      if (BANK_PATTERNS[i][0].test(a)) return BANK_PATTERNS[i][1].indexOf(bank) >= 0 ? [] : BANK_PATTERNS[i][1].slice();
+    }
+    return [];
+  }
+
   /** 예약번호: ESD-YYMMDD-XXXX (수거일 + 4자리). 2026-11-17부터 새 예약의 4자리는 숫자만 */
   function reservationId(dateStr, rand4) {
     return 'ESD-' + dateStr.slice(2).replace(/-/g, '') + '-' + rand4;
@@ -247,6 +268,6 @@
     BANKS: BANKS, AMOUNTS: AMOUNTS, AMOUNT_OTHER: AMOUNT_OTHER, PLACES: PLACES, ENTRANCE: ENTRANCE, PHOTO_MODES: PHOTO_MODES, PHOTO_MAX: PHOTO_MAX,
     classifyAddress: classifyAddress, checkDate: checkDate, calendar: calendar, closureFor: closureFor,
     validateApplication: validateApplication, reservationId: reservationId, shortId: shortId,
-    todayKST: todayKST, hourKST: hourKST, addDays: addDays, parseYmd: parseYmd, digits: digits
+    todayKST: todayKST, hourKST: hourKST, addDays: addDays, parseYmd: parseYmd, digits: digits, bankHint: bankHint
   };
 });

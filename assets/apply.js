@@ -334,6 +334,14 @@
     var p = payload();
     var v = R.validateApplication(p, { today: state.schedule.today, now: new Date(), closures: state.schedule.closures, openDates: state.schedule.openDates, counts: state.schedule.counts });
     if (!v.ok) { showErrors(v.errors); track('invalid', Object.keys(v.errors).sort().join(',')); return; }
+    // 2026-12-03: 계좌번호 모양과 고른 은행이 다르면 한 번 더 확인 (같은 은행·번호로 다시 누르면 그대로 신청)
+    var hint = R.bankHint(v.clean.bank, v.clean.account), bankKey = v.clean.bank + '|' + v.clean.account;
+    if (hint.length && state.bankOk !== bankKey) {
+      state.bankOk = bankKey;
+      showErrors({ bank: '입력하신 계좌번호는 보통 ' + hint.join(' 또는 ') + ' 계좌예요. 은행을 다시 확인해 주세요. 맞게 고르셨다면 신청 버튼을 한 번 더 눌러 주세요.' });
+      track('bankhint', v.clean.bank + '>' + hint.join('/'));
+      return;
+    }
     track('submit', state.photoMode === R.PHOTO_MODES[0] ? '사진 ' + photos.length + '장' : '');
     state.sending = true; $('btnSubmit').disabled = true; $('btnSubmit').textContent = '신청 저장 중…';
     var tStart = Date.now(), want = state.photoMode === R.PHOTO_MODES[0] ? photos.length : 0;
