@@ -88,3 +88,15 @@ test('날짜 바꾸기: 수거못함 지우고 메모 끝에 남김 → 새 날�
   assert.strictEqual(bk(env, a.reservationId, '지급상태'), '수거못함');
   assert.strictEqual(missedSends(env).length, 2);
 });
+
+test('표시된 뒤 완료로 바뀌면 5분 동기화 때도 표시를 지움 (기사님 화면이 옛 버전이어도)', () => {
+  const env = createEnv({ now: NOW, ledger: ledger(), props: Object.assign({}, READY) });
+  const a = env.post(sub('가상늦은완료'));
+  mark(env, a.reservationId, '못함'); setAt(env, a.reservationId, '2026-11-16 22:40:00');
+  env.ctx.processMissed_(at('2026-11-16T14:00:00Z'));
+  assert.strictEqual(bk(env, a.reservationId, '지급상태'), '수거못함');
+  env.sheet('기사기록').rows.push(['2026-11-16', a.reservationId, 'x', '완료', '2026-11-16 23:30:00', '']);   // 화면이 표시 지우기 없이 기록만
+  env.ctx.processMissed_(at('2026-11-16T14:40:00Z'));
+  assert.strictEqual(bk(env, a.reservationId, '지급상태'), '');
+  assert.doesNotMatch(String(lrow(env, a.reservationId)[10]), /수거 못함/);
+});

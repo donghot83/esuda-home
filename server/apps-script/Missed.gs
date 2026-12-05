@@ -100,10 +100,14 @@ function processMissed_(now) {
     var d = fmtDate_(r[0]); if (d < since) return;
     last[String(r[1])] = { date: d, state: String(r[3]), at: missedAt_(r[4]) };
   });
+  // 웹 앱(기사님 화면) 배포 버전과 상관없이: 표시된 뒤 완료·되돌림으로 바뀐 것은 여기서 표시를 지움
+  var b = bookData_(), marked = {};
+  for (var i = 1; i < b.data.length; i++) if (String(b.data[i][b.col('지급상태')]) === MISSED) marked[String(b.data[i][b.col('예약번호')])] = fmtDate_(b.data[i][b.col('수거일')]);
   var n = 0;
   Object.keys(last).forEach(function (id) {
     var x = last[id];
-    if (x.state !== '못함' || x.at > cut || !/^ESD-\d{6}-[A-Z0-9]{4}$/.test(id)) return;
+    if (x.state !== '못함') { if (marked[id] === x.date) { try { unmarkMissed_(id, x.date); } catch (e) { logError_('수거 못함 표시 지우기', e); } } return; }
+    if (x.at > cut || !/^ESD-\d{6}-[A-Z0-9]{4}$/.test(id) || id in marked) return;
     try {
       if (!markMissed_(id, x.date)) return;
       n++;
