@@ -364,6 +364,7 @@ function syncLedgerPending() {
   // 2026-11-17: 기사님 근무 시간(15시~새벽 4시)엔 오늘·내일 기사님 목록을 미리 만들어 둠 → 화면 열면 바로
   try { if (typeof warmDriverCache_ === 'function') warmDriverCache_(new Date()); } catch (e) { logError_('기사님 목록 미리 만들기', e); }
   try { if (typeof sendPendingPickups_ === 'function') sendPendingPickups_(new Date()); } catch (e) { logError_('픽업 완료 대기 발송', e); }
+  try { if (typeof processMissed_ === 'function') processMissed_(new Date()); } catch (e) { logError_('수거 못함 처리', e); }   // 2026-12-05
   try { if (typeof kakaoIntake_ === 'function') kakaoIntake_(new Date()); } catch (e) { logError_('카톡 예약 연락처 등록', e); }   // 2026-11-18
   return res;
 }
