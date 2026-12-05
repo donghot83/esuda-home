@@ -36,7 +36,9 @@ var ALIM_KINDS = { booked: { prop: 'TPL_BOOKED', label: '예약 완료' }, picke
   freeUnderExcl: { prop: 'TPL_FREE_UNDER_EXCL', label: '무상수거(15kg 미만·무상제외)', opt: true },
   // 2026-12-03 대표 요청: 날짜를 옮긴 고객에게 예약 완료를 다시(같은 템플릿, 여러 번 가능) / 입금 실패 안내([채팅 문의] 버튼)
   rebook: { prop: 'TPL_BOOKED', label: '예약 완료(다시)', opt: true },
-  payFail: { prop: 'TPL_PAYFAIL', label: '입금 실패', opt: true } };
+  payFail: { prop: 'TPL_PAYFAIL', label: '입금 실패', opt: true },
+  // 2026-12-05 대표 결정: 기사님 [수거 못함] → 고객 안내([카카오채널 문의] 버튼). 같은 예약이 다른 날 또 못함이면 또 감 (Missed.gs)
+  missed: { prop: 'TPL_MISSED', label: '수거 못함', opt: true } };
 var SETTLE_KINDS_ = ['paid', 'paidPhoto', 'settle', 'settleBase', 'settleExcl', 'settleBoth'];
 var FREE_KINDS_ = ['free', 'freeUnder', 'freeUnderExcl', 'freeWish']; // 2026-11-16 [수거 사진 보기] 버튼 있는 픽업 완료
 
@@ -82,7 +84,7 @@ function sendAlimtalk_(kind, rid, phone, vars) {
   if (!/^01\d{8,9}$/.test(to)) return { ok: false, skipped: 'no_phone' };
   // 2026-11-23: 당일 안내는 '그날' 보낸 것만 중복으로 봄 — 날짜를 바꾼 예약은 바뀐 날에도 다시 나감
   // 2026-12-03: 예약 완료(다시)는 직원이 메뉴로 직접 보내는 것이라 중복 검사 없음
-  if (kind !== 'rebook' && (kind === 'sameday' ? alimSentOn_(kind, rid, rules_().todayKST(new Date())) : alimSent_(kind, rid))) return { ok: true, skipped: 'already' };
+  if (kind !== 'rebook' && kind !== 'missed' && (kind === 'sameday' ? alimSentOn_(kind, rid, rules_().todayKST(new Date())) : alimSent_(kind, rid))) return { ok: true, skipped: 'already' };
   var msg = { to: to, kakaoOptions: { pfId: c.pfId, templateId: tpl, variables: vars, disableSms: !c.from } };
   if (c.from) msg.from = String(c.from).replace(/[^0-9]/g, '');
   try {

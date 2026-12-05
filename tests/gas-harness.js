@@ -177,6 +177,7 @@ function createEnv(opts = {}) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'server/apps-script/Weigh.gs'), 'utf8'), ctx, { filename: 'Weigh.gs' });
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'server/apps-script/Kakao.gs'), 'utf8'), ctx, { filename: 'Kakao.gs' });
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'server/apps-script/PayFix.gs'), 'utf8'), ctx, { filename: 'PayFix.gs' });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'server/apps-script/Missed.gs'), 'utf8'), ctx, { filename: 'Missed.gs' });
   const call = (fn, arg) => JSON.parse(ctx[fn](arg).text);
   return {
     ctx, sheets, ledger: ledgerSheets, otherLedgers, props, created, drive, mails, fetches,
