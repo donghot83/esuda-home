@@ -28,7 +28,7 @@
   // ---------------- 방문 단계 기록 (2026-11-16: 어디서 그만두는지 보려고 — 이름·연락처 등 개인정보는 안 보냄)
   // 2026-11-22: 같은 날 나갔다 다시 들어오면(단가 확인 등) 같은 사람으로 — 방문번호를 이 기기에 하루 동안 기억
   var TRK = { sid: (function () { var d = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), v = ''; try { v = localStorage.getItem('esuda_sid') || ''; } catch (e) {}
-    if (v.slice(0, 10) === d) return v.slice(11); var id = Math.random().toString(36).slice(2, 10); try { localStorage.setItem('esuda_sid', d + ' ' + id); } catch (e) {} return id; })(), sent: {}, last: 'open', done: false };
+    if (v.slice(0, 10) === d) return v.slice(11); var id = Math.random().toString(36).slice(2, 10); try { localStorage.setItem('esuda_sid', d + ' ' + id); } catch (e) {} return id; })(), sent: {}, last: 'open', done: false, t0: Date.now() };
   var DEV = /KAKAOTALK/i.test(navigator.userAgent) ? '카톡' : (/iPhone|iPad|Android/i.test(navigator.userAgent) ? '모바일' : 'PC');
   // 2026-11-21: 대표·직원 휴대폰은 esuda.kr/apply/?staff=1 로 한 번 열면 기억 → 방문 기록에 '직원'으로 표시해 이탈 통계에서 뺌 (?staff=0 이면 해제)
   try { var sq = /[?&]staff=([01])/.exec(location.search); if (sq) { if (sq[1] === '1') localStorage.setItem('esuda_staff', '1'); else localStorage.removeItem('esuda_staff'); } if (localStorage.getItem('esuda_staff') === '1') DEV += '·직원'; } catch (e) {}
@@ -43,7 +43,10 @@
     } catch (e) {}
   }
   document.addEventListener('visibilitychange', function () {
-    if (document.visibilityState === 'hidden' && !TRK.done && TRK.last !== 'open') track('leave', TRK.last);
+    // 2026-12-06: 아무것도 안 하고 나간 경우(open)도 머문 시간과 함께 기록 → 첫 화면 이탈 원인 확인용
+    if (document.visibilityState !== 'hidden' || TRK.done) return;
+    if (TRK.last === 'open') track('open_sec', Math.round((Date.now() - TRK.t0) / 1000) + '초');
+    track('leave', TRK.last);
   });
 
   function api(method, body, query) {
@@ -146,7 +149,8 @@
 
   // ---------------- 주소 검색 (카카오 우편번호 서비스, 화면 안에 띄움 — 카톡 인앱 브라우저 대응)
   function openPostcode() {
-    if (!window.daum || !daum.Postcode) { setErr('address', '주소 검색을 불러오지 못했어요. 잠시 후 다시 시도하거나 카카오채널로 신청해 주세요.'); return; }
+    track('addr_tap', state.address ? '다시' : '');
+    if (!window.daum || !daum.Postcode) { track('addr_fail', 'postcode'); setErr('address', '주소 검색을 불러오지 못했어요. 잠시 후 다시 시도하거나 카카오채널로 신청해 주세요.'); return; }
     $('postLayer').hidden = false;
     $('postBox').innerHTML = '';
     new daum.Postcode({
@@ -159,7 +163,7 @@
     }).embed($('postBox'));
   }
   $('btnAddr').addEventListener('click', openPostcode);
-  $('btnPostClose').addEventListener('click', function () { $('postLayer').hidden = true; });
+  $('btnPostClose').addEventListener('click', function () { $('postLayer').hidden = true; if (!state.address) track('addr_close', ''); });
 
   function pickAddress(a) {
     state.address = a; clearErr('address');
