@@ -13,7 +13,7 @@
  */
 
 var PAYFAIL = '입금실패', PAYFIXED = '계좌수정됨';
-var PAY_STATES_ = ['이체파일생성', '입금완료', PAYFAIL, PAYFIXED, '무상수거', '무상수거(고객 희망)', '따로이체(카톡)'];
+var PAY_STATES_ = ['이체파일생성', '입금완료', PAYFAIL, PAYFIXED, '무상수거', '무상수거(고객 희망)', '따로이체(카톡)', '수거못함'];
 
 function setupPayFix() {
   var sh = sheet_(SHEET_BOOK, BOOK_HEADERS), hdr = ensureTransferHeaders_(sh);

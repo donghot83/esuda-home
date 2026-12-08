@@ -328,7 +328,7 @@ function moveReservation(input, newDateIn) {
     // 1) 옛 줄 내용 읽기
     var osh = f.sheet, oc = ledgerCols_(osh), ov = osh.getDataRange().getValues();
     var vals = ov[f.row - 1] || [], get = function (col) { return col ? vals[col - 1] : ''; };
-    var memo = String(get(oc.memo) || '') + ' / 날짜변경 ' + od.slice(5).replace('-', '/') + '→' + nd.slice(5).replace('-', '/');
+    var memo = missedMemoForMove_(get(oc.memo)) + ' / 날짜변경 ' + od.slice(5).replace('-', '/') + '→' + nd.slice(5).replace('-', '/');
     // 2) 옛 줄 지우기 — 그날 마지막 한 줄이었으면 뒤 빈 줄 2칸도 같이(간격 유지)
     var ol = ledgerOpen_(od), otz = (ol && ol.getSpreadsheetTimeZone()) || 'GMT', others = 0;
     for (var i = 1; i < ov.length; i++) if (i + 1 !== f.row && cellYmd_(ov[i][LEDGER_COL.date - 1], otz) === od && String(ov[i][LEDGER_COL.name - 1] || '').trim()) others++;
@@ -348,7 +348,7 @@ function moveReservation(input, newDateIn) {
     var msgs = [];
     if (rid) {
       var b = bookData_(), cId = b.col('예약번호'), cD = b.col('수거일');
-      for (var j = 1; j < b.data.length; j++) if (String(b.data[j][cId]) === rid) { b.sh.getRange(j + 1, cD + 1).setValue(nd); msgs.push('예약 시트: 수거일 ' + nd + ' 로 바꿈 (당일 안내 알림톡은 그날 17:30)'); break; }
+      for (var j = 1; j < b.data.length; j++) if (String(b.data[j][cId]) === rid) { b.sh.getRange(j + 1, cD + 1).setValue(nd); clearMissedState_(rid); msgs.push('예약 시트: 수거일 ' + nd + ' 로 바꿈 (당일 안내 알림톡은 그날 17:30)'); break; }
     }
     if (!msgs.length) msgs.push('예약 시트: 연결된 예약번호가 없어 장부만 옮겼어요 (카톡 예약)');
     bumpLedgerCount_(od, -1); bumpLedgerCount_(nd, 1);

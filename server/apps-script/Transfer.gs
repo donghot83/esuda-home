@@ -266,6 +266,7 @@ function onOpen() {
       .addSeparator()
       .addItem('예약 완료 알림톡 다시 보내기 (날짜 옮긴 고객)', 'menuRebook_')
       .addItem('입금 실패 알림톡 보내기 (지급상태 입금실패, 안 보낸 것)', 'menuPayFail_')
+      .addItem('수거 못함 알림톡 보내기 (지급상태 수거못함, 안 보낸 것)', 'menuMissed_')
       .addToUi();
   } catch (e) {}
 }

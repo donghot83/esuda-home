@@ -136,6 +136,8 @@ function driverMark_(b) {
   sheet_(SHEET_DRIVER, DRIVER_LOG_HEADERS)  // 한 줄 추가라 잠금 없이 (신청을 막지 않게)
     .appendRow([date, id, String(b.name || '').slice(0, 40), state || '되돌림', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'), photoWait ? 'Y' : '']);
   driverCacheClear_(date);
+  // 2026-12-05: 수거 못함 표시를 지움 (나중에 수거했거나 되돌림) — 표시·알림톡은 5분 동기화 때 processMissed_
+  if (state !== '못함') { try { unmarkMissed_(id, date); } catch (e) { logError_('수거 못함 표시 지우기', e); } }
   // 픽업 완료 알림톡 (신청페이지 예약만, 같은 예약은 한 번만)
   // 2026-11-17: 사진을 뒤에서 올리는 중이면 지금 안 보냄 → 사진 다 올라가면 화면이 driverPickedNotify, 안 오면 5분 동기화가 대신 보냄
   if (state === '완료' && !photoWait && /^ESD-\d{6}-[A-Z0-9]{4}$/.test(id)) { try { alimPicked_(id); } catch (e) { logError_('알림톡(픽업 완료)', e); } }
