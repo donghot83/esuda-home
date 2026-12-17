@@ -2,11 +2,21 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
+<script src="../assets/apply-config.js?v=3"></script>
+<script>/* 2026-12-17 첫 로딩 빠르게: 화면 파일을 받기 전에 목록 요청부터 바로 보냄 (화면 코드가 이 응답을 이어받음) */
+(function () { try {
+  var k = localStorage.getItem('esuda_weigh_key'), c = window.ESUDA_APPLY || {};
+  var api = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? '/api' : c.apiUrl;   // 로컬 미리보기는 가짜 서버
+  if (!k || !api) return;
+  window.ESUDA_EARLY = fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'weighList', key: k, date: '', fresh: false }) })
+    .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  window.ESUDA_EARLY.catch(function () {});
+} catch (e) {} })();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>계량 | 이수다</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="../assets/favicon-32.png">
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="../assets/driver.css?v=5">
 <link rel="stylesheet" href="../assets/weigh.css?v=5">
 </head>
@@ -39,7 +49,6 @@
   <button type="button" id="btnLogout" class="dv-link">코드 다시 넣기</button>
 </main>
 
-<script src="../assets/apply-config.js?v=3"></script>
-<script src="../assets/weigh.js?v=6"></script>
+<script src="../assets/weigh.js?v=7"></script>
 </body>
 </html>

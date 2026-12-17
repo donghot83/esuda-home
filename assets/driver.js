@@ -2,6 +2,7 @@
 (function () {
   'use strict';
   var CFG = window.ESUDA_APPLY || {};
+  var EARLY = window.ESUDA_EARLY || null; window.ESUDA_EARLY = null;
   var isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   var API = isLocal ? '/api' : CFG.apiUrl; // 로컬 미리보기는 가짜 서버
   var $ = function (id) { return document.getElementById(id); };
@@ -42,7 +43,8 @@
     if (date && mem[date] && !fresh) { show(mem[date]); $('msg').textContent = ''; }
     else $('msg').textContent = '불러오는 중…';
     st.busy = true;
-    post({ action: 'driverList', key: st.key, date: date || '', fresh: !!fresh }).then(function (r) {
+    var early = !date && !fresh && EARLY; EARLY = null;   // 2026-12-17: 첫 목록은 페이지 머리에서 미리 보낸 요청을 이어받음
+    (early || post({ action: 'driverList', key: st.key, date: date || '', fresh: !!fresh })).then(function (r) {
       if (my !== seq) return;   // 그사이 다른 날짜를 눌렀으면 버림
       st.busy = false;
       if (!r.ok) {
@@ -246,7 +248,8 @@
   });
   $('keyInput').addEventListener('keydown', function (e) { if (e.key === 'Enter') $('btnKey').click(); });
 
+  window.ESUDA_MAP_READY = function () { try { if (st.items.length && !$('listView').hidden) drawMap(); } catch (e) {} };   // 2026-12-17 지도 파일은 목록을 막지 않게 따로 받음
   if (!API) { showKey('서버 설정이 아직 없어요.'); return; }
   st.key = load(KEY_STORE);
-  if (st.key) fetchList(''); else showKey('');
+  if (st.key) fetchList(''); else { EARLY = null; showKey(''); }
 })();
