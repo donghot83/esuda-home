@@ -285,3 +285,43 @@ function warmDriverCache_(now) {
   });
   return n;
 }
+
+/* 2026-12-17 첫 화면 속도: 기사님·계량 화면 목록을 미리 만들어 두는 별도 5분 트리거(warmScreens).
+ * 저장본이 있으면 다시 만들지 않고 보관 시간만 늘림(가벼움). 없을 때(계량·완료 등으로 지워졌을 때)만 새로 만듦.
+ * 화면은 저장본을 먼저 보여 주고 바로 뒤에서 최신으로 바꾸므로(fresh) 오래 보관해도 내용이 틀린 채로 남지 않음. */
+var SCREEN_CACHE_SEC = 21600;   // 6시간 (CacheService 최대)
+function screenWarmKeys_(now, R) {
+  var h = R.hourKST(now), t = R.todayKST(now), keys = [];
+  if (h >= 8 || h < 4) { var d = driverDefaultDate_(now); keys.push('drv_' + d, 'drv_' + R.addDays(d, 1)); }   // 기사님: 오늘·내일
+  if (h >= 7 && h < 22) keys.push('wgh_' + R.addDays(t, -1));   // 계량: 화면 기본 날짜(어제)
+  return keys;
+}
+function warmScreens() {
+  var R = rules_(), now = new Date(), cache = CacheService.getScriptCache();
+  var keys = screenWarmKeys_(now, R);
+  if (!keys.length) return [];
+  var have = cache.getAll(keys), keep = {}, made = [];
+  keys.forEach(function (k) {
+    if (have[k]) { keep[k] = have[k]; return; }
+    try {
+      var date = k.slice(4), out = k.indexOf('drv_') === 0 ? driverListBuild_(date, R) : weighListBuild_(date, R);
+      var js = JSON.stringify(out);
+      if (js.length < 95000) { cache.put(k, js, SCREEN_CACHE_SEC); made.push(k); }
+    } catch (e) { logError_('화면 목록 미리 만들기', e); }
+  });
+  if (Object.keys(keep).length) cache.putAll(keep, SCREEN_CACHE_SEC);
+  return made;
+}
+/** 한 번만 실행: warmScreens 5분 트리거 만들기 (있으면 다시 만듦) */
+function setupWarmScreensTrigger() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'warmScreens') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('warmScreens').timeBased().everyMinutes(5).create();
+}
+/** 점검용: 목록을 새로 만드는 시간과 저장본을 읽는 시간(밀리초)을 실행 기록에 남김 */
+function checkScreenSpeed() {
+  var R = rules_(), now = new Date(), cache = CacheService.getScriptCache(), d = driverDefaultDate_(now), w = R.addDays(R.todayKST(now), -1);
+  var t = Date.now(); driverListBuild_(d, R); var tDrv = Date.now() - t;
+  t = Date.now(); weighListBuild_(w, R); var tWgh = Date.now() - t;
+  t = Date.now(); var hit = cache.getAll(['drv_' + d, 'wgh_' + w]); var tHit = Date.now() - t;
+  console.log('기사님 목록 새로 만들기 ' + tDrv + 'ms / 계량 목록 새로 만들기 ' + tWgh + 'ms / 저장본 읽기 ' + tHit + 'ms (저장본: ' + Object.keys(hit).join(',') + ')');
+}
