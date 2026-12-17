@@ -111,6 +111,21 @@ test('2026-11-16 당일 안내: 오늘 수거할 확정 예약에만 보냄(취�
   assert.deepStrictEqual(JSON.parse(JSON.stringify(e.ctx.sendSameDayNotices())), { sent: 0, skipped: 1, failed: 0 }); // 이미 보냄
 });
 
+test('2026-12-17 당일 안내 v2: TPL_SAMEDAY2 있으면 지역별 방문 시간 변수(경기 7시~1시, 서울 8시)', () => {
+  const e = createEnv({ now: '2026-11-17T08:30:00Z', ledger: { '11월 매입금액': [HEAD] }, props: Object.assign({}, READY, { TPL_SAMEDAY: 'KA01TPSAME', TPL_SAMEDAY2: 'KA01TPSAME2' }) });
+  const e0 = createEnv({ now: '2026-11-15T03:00:00Z', ledger: { '11월 매입금액': [HEAD] }, props: {} });
+  const a = e0.post(sub({ date: '2026-11-17', name: '서울고객', address: { sido: '서울', sigungu: '강남구', bname: '역삼동', roadAddress: '서울 강남구 가상로 1', zonecode: '00000' } }));
+  const b = e0.post(sub({ date: '2026-11-17', name: '김포고객', phone: '010-2222-3333', address: { sido: '경기', sigungu: '김포시', bname: '장기동', roadAddress: '경기 김포시 가상로 2', zonecode: '00000' } }));
+  assert.ok(a.ok && b.ok);
+  e.ctx.bookData_(); e.sheet('예약').rows.splice(0, e.sheet('예약').rows.length, ...e0.sheet('예약').rows);
+  assert.strictEqual(e.ctx.sendSameDayNotices().sent, 2);
+  const vs = e.fetches.map(f => f.body.messages[0].kakaoOptions);
+  assert.ok(vs.every(k => k.templateId === 'KA01TPSAME2'));
+  const times = vs.map(k => k.variables['#{방문시간}']).sort();
+  assert.deepStrictEqual(times, ['오늘 저녁 7시 ~ 새벽 1시쯤 (순서대로 방문)', '오늘 저녁 8시부터 (순서대로 방문)']);
+  assert.strictEqual(e.ctx.sendSameDayNotices().sent, 0); // 같은 날 두 번 안 보냄
+});
+
 test('2026-11-16 준비 완료 버튼: 예약번호로 준비완료 시각 기록, 다시 눌러도 그대로, 이상한 번호·없는 번호는 거절, 개인정보 안 돌려줌', () => {
   const e = env({});
   const a = e.post(sub());
