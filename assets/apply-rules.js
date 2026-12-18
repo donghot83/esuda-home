@@ -14,11 +14,12 @@
 
   // ---------------------------------------------------------------- 설정 (운영 담당자 확인 후 조정)
   var CONFIG = {
-    version: '2026-11-22',
+    version: '2026-12-18',
     minLeadDays: 0,          // 2026-11-15 대표 결정: 당일 예약 받음
     sameDayCutoffHour: 17,   // 당일 예약은 오후 5시(한국 시간) 전까지 — 보통 5시쯤 전체 예약 마감
     dailyCap: 22,            // 하루 최대 예약 수(20~22개). 차면 자동 마감. 급한 고객·양 많은 고객은 직원이 따로 추가
-    horizonDays: 70,         // 2026-11-22 대표 결정: 1월까지 예약 열기 (오늘부터 70일, 이전 30일)
+    horizonDays: 30,         // 최소로 열어 두는 기간(오늘부터 30일). horizonUntil 이 지나도 이만큼은 계속 열림
+    horizonUntil: '2027-02-28', // 2026-12-18 대표 결정: 1·2월까지 예약 열기 (이 날짜까지 달력에 표시)
     closedWeekdays: [0, 6]   // 0=일, 6=토 — 주말 기본 마감 (대표 예외는 openDates 로)
   };
 
@@ -86,6 +87,12 @@
     var d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
     return ymd(d) === s ? d : null; // 2026-02-30 같은 잘못된 날짜 거부
   }
+  /** 예약 받는 마지막 날: horizonUntil 과 (오늘+horizonDays) 중 늦은 날 */
+  function horizonEnd(today, cfg) {
+    cfg = cfg || CONFIG;
+    var e = addDays(today, cfg.horizonDays);
+    return (cfg.horizonUntil && cfg.horizonUntil > e) ? cfg.horizonUntil : e;
+  }
   function addDays(s, n) { var d = parseYmd(s); d.setUTCDate(d.getUTCDate() + n); return ymd(d); }
   /** 지금 시각 → 한국 날짜 'YYYY-MM-DD' */
   function todayKST(now) {
@@ -126,7 +133,7 @@
     var today = opts.today || todayKST(opts.now);
     if (dateStr < addDays(today, cfg.minLeadDays)) return { open: false, reason: dateStr < today ? 'past' : 'lead' };
     if (dateStr === today && cfg.sameDayCutoffHour != null && hourKST(opts.now) >= cfg.sameDayCutoffHour) return { open: false, reason: 'cutoff' };
-    if (dateStr > addDays(today, cfg.horizonDays)) return { open: false, reason: 'horizon' };
+    if (dateStr > horizonEnd(today, cfg)) return { open: false, reason: 'horizon' };
     var day = d.getUTCDate();
     var want = PARITY[zone];
     if ((day % 2 === 1 ? 'odd' : 'even') !== want) return { open: false, reason: 'parity' };
@@ -145,8 +152,10 @@
     var cfg = opts.config || CONFIG;
     var today = opts.today || todayKST(opts.now);
     var out = [];
-    for (var i = cfg.minLeadDays; i <= cfg.horizonDays; i++) {
+    var end = horizonEnd(today, cfg);
+    for (var i = cfg.minLeadDays; ; i++) {
       var s = addDays(today, i);
+      if (s > end) break;
       var r = checkDate(s, zone, opts);
       out.push({ date: s, open: r.open, reason: r.reason, message: r.message || '' });
     }
@@ -267,6 +276,6 @@
     BANKS: BANKS, AMOUNTS: AMOUNTS, AMOUNT_OTHER: AMOUNT_OTHER, PLACES: PLACES, ENTRANCE: ENTRANCE, PHOTO_MODES: PHOTO_MODES, PHOTO_MAX: PHOTO_MAX,
     classifyAddress: classifyAddress, checkDate: checkDate, calendar: calendar, closureFor: closureFor,
     validateApplication: validateApplication, reservationId: reservationId, shortId: shortId,
-    todayKST: todayKST, hourKST: hourKST, addDays: addDays, parseYmd: parseYmd, digits: digits, bankHint: bankHint
+    todayKST: todayKST, hourKST: hourKST, addDays: addDays, horizonEnd: horizonEnd, parseYmd: parseYmd, digits: digits, bankHint: bankHint
   };
 });

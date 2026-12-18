@@ -292,8 +292,9 @@ function ledgerHasRid_(dateStr, rid) {
 function refreshLedgerCounts_() {
   var R = rules_(), today = R.todayKST(new Date()), out = {};
   var months = {};
-  for (var k = 0; k <= R.CONFIG.horizonDays; k += 10) months[R.addDays(today, k).slice(0, 7)] = 1;
-  months[R.addDays(today, R.CONFIG.horizonDays).slice(0, 7)] = 1;
+  var endD = R.horizonEnd(today);
+  for (var k = 0; R.addDays(today, k) <= endD; k += 10) months[R.addDays(today, k).slice(0, 7)] = 1;
+  months[endD.slice(0, 7)] = 1;
   Object.keys(months).forEach(function (ym) {
     var lss = ledgerOpen_(ym + '-01');
     if (!lss) return;

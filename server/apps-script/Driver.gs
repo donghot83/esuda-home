@@ -25,7 +25,7 @@ function newDriverKey_() {
   return s;
 }
 
-/** 기사님 기본 날짜: 새벽 6시 전이면 전날 목록(저녁 7시~새벽 4시 수거라서) */
+/** 기사님 기본 날짜: 새벽 6시 전이면 전날 목록(서울 저녁 9시~새벽 4시, 일산·김포 저녁 7시~새벽 2시 수거라서) */
 function driverDefaultDate_(now) {
   var R = rules_(), t = R.todayKST(now);
   return R.hourKST(now) < 6 ? R.addDays(t, -1) : t;

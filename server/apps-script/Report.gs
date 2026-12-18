@@ -75,13 +75,13 @@ function runChecks_() {
   if (over.length) issues.push('하루 ' + R.CONFIG.dailyCap + '건 넘은 날: ' + over.map(function (d) { return dayLabel_(d) + ' ' + counts[d] + '건'; }).join(', ') + ' (직원이 따로 추가한 거면 괜찮음)');
   else ok.push('하루 ' + R.CONFIG.dailyCap + '건 넘은 날 없음 (카톡·직원 입력 포함)');
   // 앞으로 받을 달의 장부 시트·연도 장부 준비 상태
-  var months = {}, endD = R.addDays(today, R.CONFIG.horizonDays);
-  for (var k = 0; k <= R.CONFIG.horizonDays; k += 7) months[R.addDays(today, k).slice(0, 7)] = 1;
+  var months = {}, endD = R.horizonEnd(today);
+  for (var k = 0; R.addDays(today, k) <= endD; k += 7) months[R.addDays(today, k).slice(0, 7)] = 1;
   months[endD.slice(0, 7)] = 1;
   Object.keys(months).sort().forEach(function (ym) {
     var d1 = ym + '-01', y = ym.slice(0, 4), m = +ym.slice(5, 7);
     if (!ledgerIdFor_(d1)) {
-      if (!seen['y' + y]) { seen['y' + y] = 1; issues.push(y + '년 예약도 받기 시작했어요(달력 ' + R.CONFIG.horizonDays + '일). ' + y + '년 장부를 만들면 연결해야 해요 — 그때까지 ' + y + '년 예약은 장부 대신 예약 시트에만 있고, 이 메일로 계속 알려 드려요.'); }
+      if (!seen['y' + y]) { seen['y' + y] = 1; issues.push(y + '년 예약도 받기 시작했어요(달력 ' + endD + '까지). ' + y + '년 장부를 만들면 연결해야 해요 — 그때까지 ' + y + '년 예약은 장부 대신 예약 시트에만 있고, 이 메일로 계속 알려 드려요.'); }
       return;
     }
     try { var l = ledgerOpen_(d1); if (l && !ledgerMonthSheet_(l, d1)) issues.push('장부에 "' + ledgerNewSheetName_(d1) + '" 시트가 아직 없어요. 이 이름으로 만들어 두면 ' + m + '월 예약이 자동으로 들어가요.'); } catch (e) {}

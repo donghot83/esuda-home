@@ -72,10 +72,9 @@ function menuPayFail_() {
 function alimRebook_(rid) {
   var r = bookRowByRid_(rid);
   if (!r || r.get('확정상태') !== '확정') return { ok: false, skipped: 'no_booking' };
-  return sendAlimtalk_('rebook', rid, r.get('연락처'), {
-    '#{이름}': r.get('이름'), '#{예약번호}': shortRid_(rid), '#{수거일}': R_dateLabel_(r.date('수거일')),
-    '#{주소}': ((r.get('도로명주소') || r.get('지번주소')) + ' ' + r.get('상세주소')).trim()
-  });
+  var vars = { '#{이름}': r.get('이름'), '#{예약번호}': shortRid_(rid), '#{수거일}': R_dateLabel_(r.date('수거일')),
+    '#{주소}': ((r.get('도로명주소') || r.get('지번주소')) + ' ' + r.get('상세주소')).trim() };
+  return sendAlimtalk_(bookedKind_('rebook', vars, r.get('시도'), r.get('시군구')), rid, r.get('연락처'), vars);
 }
 function menuRebook_() {
   var ui = SpreadsheetApp.getUi();

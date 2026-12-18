@@ -7,7 +7,7 @@
  *                  기사님이 사진을 찍고 완료하면 TPL_PICKED_PHOTO([수거 사진 보기] 버튼, 변수 #{사진코드}) 로
  *   ③ 입금 예정  : 이체 파일을 만들 때 (makeTransferFile) — 2026-11-16 대표 결정: 예정 안내 후 송금
  *   ④ 무상수거   : 이체 파일 만들 때 15kg 미만으로 무상수거 표시되는 예약
- *   ⑤ 당일 안내  : 매일 오후 5시 30분 그날 수거할 신청페이지 예약에게 (2026-12-17~ 일산·김포 저녁 7시~새벽 1시쯤, 그 외 저녁 8시부터 — sameDayVisitTime_, [준비 완료]·[채팅 문의] 버튼)
+ *   ⑤ 당일 안내  : 매일 오후 5시 30분 그날 수거할 신청페이지 예약에게 (2026-12-18~ 일산·김포 저녁 7시~새벽 2시, 서울 저녁 9시~새벽 4시 — sameDayVisitTime_, [준비 완료]·[채팅 문의] 버튼)
  *
  * 켜는 방법 (전부 스크립트 속성 — 비밀값은 대표님이 Apps Script '프로젝트 설정 → 스크립트 속성'에 직접 넣음, 저장소·로그에 남기지 않음)
  *   SOLAPI_KEY, SOLAPI_SECRET : 솔라피 콘솔 → API Key 관리
@@ -38,6 +38,9 @@ var ALIM_KINDS = { booked: { prop: 'TPL_BOOKED', label: '예약 완료' }, picke
   freeUnderExcl: { prop: 'TPL_FREE_UNDER_EXCL', label: '무상수거(15kg 미만·무상제외)', opt: true },
   // 2026-12-03 대표 요청: 날짜를 옮긴 고객에게 예약 완료를 다시(같은 템플릿, 여러 번 가능) / 입금 실패 안내([채팅 문의] 버튼)
   rebook: { prop: 'TPL_BOOKED', label: '예약 완료(다시)', opt: true },
+  // 2026-12-18 대표: 수거 시간 지역별(#{수거시간}) 넣은 예약 완료 — 승인되면 TPL_BOOKED2, 없으면 예전 TPL_BOOKED
+  booked2: { prop: 'TPL_BOOKED2', label: '예약 완료', opt: true },
+  rebook2: { prop: 'TPL_BOOKED2', label: '예약 완료(다시)', opt: true },
   payFail: { prop: 'TPL_PAYFAIL', label: '입금 실패', opt: true } };
 var SETTLE_KINDS_ = ['paid', 'paidPhoto', 'settle', 'settleBase', 'settleExcl', 'settleBoth'];
 var FREE_KINDS_ = ['free', 'freeUnder', 'freeUnderExcl', 'freeWish']; // 2026-11-16 [수거 사진 보기] 버튼 있는 픽업 완료
@@ -84,7 +87,7 @@ function sendAlimtalk_(kind, rid, phone, vars) {
   if (!/^01\d{8,9}$/.test(to)) return { ok: false, skipped: 'no_phone' };
   // 2026-11-23: 당일 안내는 '그날' 보낸 것만 중복으로 봄 — 날짜를 바꾼 예약은 바뀐 날에도 다시 나감
   // 2026-12-03: 예약 완료(다시)는 직원이 메뉴로 직접 보내는 것이라 중복 검사 없음
-  if (kind !== 'rebook' && (kind === 'sameday' || kind === 'sameday2' ? alimSentOn_(kind, rid, rules_().todayKST(new Date())) : alimSent_(kind, rid))) return { ok: true, skipped: 'already' };
+  if (kind !== 'rebook' && kind !== 'rebook2' && (kind === 'sameday' || kind === 'sameday2' ? alimSentOn_(kind, rid, rules_().todayKST(new Date())) : alimSent_(kind, rid))) return { ok: true, skipped: 'already' };
   var msg = { to: to, kakaoOptions: { pfId: c.pfId, templateId: tpl, variables: vars, disableSms: !c.from } };
   if (c.from) msg.from = String(c.from).replace(/[^0-9]/g, '');
   try {
@@ -119,10 +122,16 @@ function sendAlimtalk_(kind, rid, phone, vars) {
 
 /** ① 예약 완료 */
 function alimBooked_(c, rid) {
-  return sendAlimtalk_('booked', rid, c.phone, {
-    '#{이름}': c.name, '#{예약번호}': shortRid_(rid), '#{수거일}': R_dateLabel_(c.date),
-    '#{주소}': (String(c.roadAddress || c.jibunAddress || '') + ' ' + String(c.addressDetail || '')).trim()
-  });
+  var vars = { '#{이름}': c.name, '#{예약번호}': shortRid_(rid), '#{수거일}': R_dateLabel_(c.date),
+    '#{주소}': (String(c.roadAddress || c.jibunAddress || '') + ' ' + String(c.addressDetail || '')).trim() };
+  return sendAlimtalk_(bookedKind_('booked', vars, c.sido, c.sigungu), rid, c.phone, vars);
+}
+
+/** 예약 완료(다시 포함) — 새 템플릿(TPL_BOOKED2)이 있으면 #{수거시간} 넣고 그 종류로. 반환: 보낼 kind */
+function bookedKind_(kind, vars, sido, sigungu) {
+  if (!alimConf_().tpl('booked2')) return kind;
+  vars['#{수거시간}'] = visitWindow_(sido, sigungu).replace(' ~ ', ' ~ 다음 날 ');
+  return kind === 'rebook' ? 'rebook2' : 'booked2';
 }
 
 /** 예약 시트에서 예약번호 한 줄 → {get(h)} | null */
@@ -269,11 +278,12 @@ function sendSameDayNotices() {
   return out;
 }
 
-/** 당일 안내 방문 시간 — 2026-12-17 대표: 일산·김포(경기) 저녁 7시~새벽 1시쯤, 그 외(서울) 저녁 8시부터 */
-function sameDayVisitTime_(sido, sigungu) {
+/** 당일 안내 방문 시간 — 2026-12-18 대표: 일산·김포(경기) 저녁 7시~새벽 2시, 그 외(서울) 저녁 9시~새벽 4시 */
+function visitWindow_(sido, sigungu) {
   var gg = /경기/.test(String(sido || '')) || /김포|고양|일산|덕양/.test(String(sigungu || ''));
-  return gg ? '오늘 저녁 7시 ~ 새벽 1시쯤 (순서대로 방문)' : '오늘 저녁 8시부터 (순서대로 방문)';
+  return gg ? '저녁 7시 ~ 새벽 2시' : '저녁 9시 ~ 새벽 4시';
 }
+function sameDayVisitTime_(sido, sigungu) { return '오늘 ' + visitWindow_(sido, sigungu) + ' (순서대로 방문)'; }
 
 /** 당일 안내 트리거 설치 (한 번만 실행) — 매일 오후 5시 30분쯤 */
 function setupSameDay() {
