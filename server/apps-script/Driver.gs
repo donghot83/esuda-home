@@ -75,7 +75,7 @@ function driverListBuild_(date, R) {
   var book = bookData_(), byRid = {};
   for (var j = 1; j < book.data.length; j++) byRid[String(book.data[j][book.col('예약번호')])] = book.data[j];
   var g = function (row, h) { var i = book.col(h); return i >= 0 ? String(row[i] == null ? '' : row[i]) : ''; };
-  var st = driverStatus_(date), pc = pickPhotoCounts_(date);
+  var st = driverStatus_(date), pc = pickPhotoCounts_(date), rpc = readyPhotoCounts_(date);   // 2026-12-18 고객 준비 사진 장수
   if (sh) {
     var tz = lss.getSpreadsheetTimeZone() || 'GMT', v = sh.getDataRange().getValues(), LC = ledgerCols_(sh, v);
     for (var i = 1; i < v.length; i++) {
@@ -99,6 +99,7 @@ function driverListBuild_(date, R) {
         it.amount = g(br, '수거양');
         it.request = g(br, '요청사항');
         it.photo = g(br, '사진방식');
+        it.cph = applyPhotoIds_(g(br, '사진')).length + (rpc[rid] || 0);   // 2026-12-18 고객 사진(신청 때+준비 완료 때) 장수, 사진은 누를 때 받음
         var rv = br[book.col('준비완료')];   // 2026-11-17: 시트가 'MM-dd HH:mm' 글자를 날짜로 바꿔 저장해서 다시 글자로
         it.src = g(br, '출처') || it.src;   // 2026-11-18 카톡·직원 예약도 예약 시트에 있음
         it.ready = rv && typeof rv.getTime === 'function' ? Utilities.formatDate(rv, 'Asia/Seoul', 'MM-dd HH:mm') : g(br, '준비완료');

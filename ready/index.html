@@ -20,6 +20,12 @@ p{color:var(--sub);font-size:15px;line-height:1.6;margin:0 0 8px}
 .id{display:inline-block;margin:6px 0 14px;padding:4px 10px;border-radius:8px;background:#f1f5f9;font-size:14px;color:#334155}
 .note{margin:16px 0 0;padding:12px 14px;border-radius:12px;background:#fff8e6;text-align:left;font-size:14px;line-height:1.6;color:#5c4400}
 .note b:first-child{display:block;margin-bottom:2px}
+.ph{margin:16px 0 0;padding:14px;border-radius:12px;background:var(--soft);text-align:left;font-size:14px;line-height:1.6;color:#1f4d12}
+.ph b{display:block;margin-bottom:2px}
+.ph button{display:flex;align-items:center;justify-content:center;width:100%;height:48px;margin-top:10px;border-radius:12px;border:1.5px solid var(--green);background:#fff;color:var(--green-d);font-size:16px;font-weight:700;font-family:inherit}
+.ph button[disabled]{opacity:.5}
+.ph .st{margin-top:8px;font-weight:700}
+.ph .st.bad{color:var(--err)}
 a.btn{display:flex;align-items:center;justify-content:center;height:50px;margin-top:18px;border-radius:12px;background:#fee500;color:#191919;font-weight:700;text-decoration:none}
 .spin{width:28px;height:28px;border:3px solid #d7e5d1;border-top-color:var(--green);border-radius:50%;animation:s 1s linear infinite}
 @keyframes s{to{transform:rotate(360deg)}}
@@ -44,7 +50,51 @@ a.btn{display:flex;align-items:center;justify-content:center;height:50px;margin-
   function show(ok, title, msg) {
     box.innerHTML = '<div class="ic' + (ok ? '' : ' bad') + '">' + (ok ? '✓' : '!') + '</div><h1 id="ttl">' + title + '</h1>' +
       (OKID.test(id) ? '<span class="id">예약번호 ' + id + '</span>' : '') +
-      '<p>' + msg + '</p>' + NOTE + '<a class="btn" href="' + kakao + '">카카오채널 메시지 보내기</a>';
+      '<p>' + msg + '</p>' + (ok ? PH : '') + NOTE + '<a class="btn" href="' + kakao + '">카카오채널 메시지 보내기</a>';
+    if (ok) bindPhoto();
+  }
+  // 2026-12-18: 놓아둔 모습 사진(선택) → 기사님 목록에서 보임 (대표 요청)
+  var PH_MAX = 3, phSent = 0, phBusy = false;
+  var PH = '<div class="ph" id="ph"><b>📷 놓아둔 모습을 사진으로 보내 주세요 (선택)</b>기사님이 물건을 더 빨리 찾을 수 있어요.<button type="button" id="phBtn">사진 올리기</button><div class="st" id="phSt"></div></div>';
+  function shrink(file) {
+    return new Promise(function (ok, bad) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg', 0.75));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); bad(new Error('img')); };
+      img.src = url;
+    });
+  }
+  function phStatus(t, bad) { var e = document.getElementById('phSt'); if (e) { e.textContent = t; e.className = 'st' + (bad ? ' bad' : ''); } var b = document.getElementById('phBtn'); if (b) { b.disabled = phBusy || phSent >= PH_MAX; b.textContent = phSent ? '사진 더 올리기' : '사진 올리기'; } }
+  function bindPhoto() {
+    var btn = document.getElementById('phBtn'); if (!btn) return;
+    if (phSent) phStatus('✓ 사진 ' + phSent + '장을 기사님께 전달했어요.');
+    btn.addEventListener('click', function () {
+      var fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.multiple = true;
+      fi.addEventListener('change', function () {
+        var files = Array.prototype.slice.call(fi.files || []).slice(0, PH_MAX - phSent);
+        if (!files.length) return;
+        phBusy = true; var failed = 0;
+        var next = function (k) {
+          if (k >= files.length) {
+            phBusy = false;
+            return phStatus(failed ? (phSent ? '사진 ' + phSent + '장을 전달했어요. ' : '') + failed + '장은 못 보냈어요. 다시 올리시거나 카카오채널로 보내 주세요.' : '✓ 사진 ' + phSent + '장을 기사님께 전달했어요.', !!failed);
+          }
+          phStatus('사진 보내는 중… (' + (k + 1) + '/' + files.length + ')');
+          shrink(files[k]).then(function (data) {
+            return fetch(C.apiUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'readyPhoto', reservationId: id, data: data }) }).then(function (r) { return r.json(); });
+          }).then(function (r) { if (r && r.ok) phSent = Math.max(phSent + 1, r.count || 0); else { failed++; if (r && r.error === 'too_many') phSent = PH_MAX; } })
+            .catch(function () { failed++; })
+            .then(function () { next(k + 1); });
+        };
+        next(0);
+      });
+      fi.click();
+    });
   }
   if (!OKID.test(id) || !C.apiUrl) { show(false, '예약번호를 확인하지 못했어요', '알림톡의 [준비 완료] 버튼으로 다시 들어와 주세요.<br>계속 안 되면 카카오채널로 "준비 완료"라고 보내 주세요.'); return; }
   // 2026-11-17 속도: 완료 화면을 바로 보여 주고 서버 기록은 뒤에서 (예약을 못 찾거나 취소된 경우만 화면을 바꿈)
