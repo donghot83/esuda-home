@@ -224,3 +224,20 @@ test('2026-11-23 당일 안내 중복은 그날만: 어제 보낸 기록이 있�
   assert.strictEqual(e.ctx.sendSameDayNotices().sent, 1);
   assert.strictEqual(e.ctx.sendSameDayNotices().sent, 0);
 });
+
+test('2026-12-18 고객 사진: 준비 완료 때 사진(최대 3장) → 기사님 목록엔 장수만, 누르면 사진(코드 필요)', () => {
+  const e = env({ DRIVER_KEY: 'GOODKEY123' });
+  const a = e.post(sub());
+  const img = Buffer.from('놓아둔사진').toString('base64');
+  assert.strictEqual(e.post({ action: 'readyPhoto', reservationId: 'x', data: img }).error, 'bad_id');
+  assert.strictEqual(e.post({ action: 'readyPhoto', reservationId: 'ESD-261118-ZZZZ', data: img }).error, 'not_found');
+  for (let i = 1; i <= 3; i++) assert.deepStrictEqual(JSON.parse(JSON.stringify(e.post({ action: 'readyPhoto', reservationId: R.shortId(a.reservationId), data: img }))), { ok: true, count: i });
+  assert.strictEqual(e.post({ action: 'readyPhoto', reservationId: a.reservationId, data: img }).error, 'too_many');
+  const it = e.post({ action: 'driverList', key: 'GOODKEY123', date: '2026-11-18', fresh: true }).items.find(x => x.rid === a.reservationId);
+  assert.strictEqual(it.cph, 3);
+  assert.strictEqual(e.post({ action: 'driverCustPhotos', key: 'BAD', id: a.reservationId }).error, 'forbidden');
+  const p = e.post({ action: 'driverCustPhotos', key: 'GOODKEY123', id: a.reservationId });
+  assert.strictEqual(p.ready.length, 3); assert.strictEqual(p.ready[0], img); assert.strictEqual(p.apply.length, 0);
+  // 신청 때 사진 칸(실제 드라이브 주소 형식) → 파일ID
+  assert.deepStrictEqual(Array.from(e.ctx.applyPhotoIds_('ESD-261118-AB12_1.jpg https://drive.google.com/file/d/1AbCdEfGhIjKlMn_op-Q/view?usp=drivesdk\nESD-261118-AB12_2.jpg https://drive.google.com/open?id=1ZyXwVuTsRqPoN')), ['1AbCdEfGhIjKlMn_op-Q', '1ZyXwVuTsRqPoN']);
+});

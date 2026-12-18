@@ -172,6 +172,7 @@ function createEnv(opts = {}) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'server/apps-script/Notify.gs'), 'utf8'), ctx, { filename: 'Notify.gs' });
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'server/apps-script/Report.gs'), 'utf8'), ctx, { filename: 'Report.gs' });
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'server/apps-script/Driver.gs'), 'utf8'), ctx, { filename: 'Driver.gs' });
+  vm.runInContext(fs.readFileSync(path.join(ROOT, 'server/apps-script/CustPhoto.gs'), 'utf8'), ctx, { filename: 'CustPhoto.gs' });
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'server/apps-script/Alimtalk.gs'), 'utf8'), ctx, { filename: 'Alimtalk.gs' });
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'server/apps-script/Route.gs'), 'utf8'), ctx, { filename: 'Route.gs' });
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'server/apps-script/Weigh.gs'), 'utf8'), ctx, { filename: 'Weigh.gs' });

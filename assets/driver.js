@@ -105,6 +105,7 @@
       var cls = it.state === '완료' ? ' done' : (it.state === '못함' ? ' fail' : '');
       var rows = '';
       if (it.ready) rows += '<div class="dv-row ready"><span>고객</span>✓ 준비완료 ' + esc(String(it.ready).slice(6)) + '</div>';
+      if (it.cph && it.rid) rows += '<div class="dv-row cph"><span>고객 사진</span><button type="button" class="dv-cph" data-cph="1">📷 ' + it.cph + '장 보기</button></div>';   // 2026-12-18 누를 때만 받음
       if (it.photos || it.uploading) rows += '<div class="dv-row photo"><span>수거 사진</span>' + (it.uploading ? esc(it.uploading) : '📷 ' + it.photos + '장 올림') + '</div>';
       if (it.amount) rows += '<div class="dv-row"><span>수거양</span>' + esc(it.amount) + '</div>';
       if (it.place) rows += '<div class="dv-row"><span>놓을 곳</span>' + esc(it.place) + '</div>';
@@ -212,6 +213,30 @@
     pump();
   });
 
+  /* 고객 사진 보기 — 2026-12-18: 신청 때 사진 + [준비 완료] 때 놓아둔 사진. 목록 속도에 영향 없게 누를 때만 받고, 받은 건 이 화면에서만 기억 */
+  var cphMem = {};
+  function showCustPhotos(it) {
+    var ov = document.createElement('div');
+    ov.className = 'dv-ov';
+    ov.innerHTML = '<div class="dv-ov-box"><div class="dv-ov-top"><b>' + esc(it.name) + ' 고객 사진</b><button type="button" class="dv-ov-x" aria-label="닫기">✕ 닫기</button></div><div class="dv-ov-body"><p class="dv-sub">사진 불러오는 중…</p></div></div>';
+    document.body.appendChild(ov);
+    var close = function () { if (ov.parentNode) ov.parentNode.removeChild(ov); };
+    ov.addEventListener('click', function (e) { if (e.target === ov || e.target.closest('.dv-ov-x')) close(); });
+    var body = ov.querySelector('.dv-ov-body');
+    var paint = function (r) {
+      var img = function (d) { return '<img alt="" src="data:image/jpeg;base64,' + d + '">'; };
+      var h = '';
+      if (r.ready && r.ready.length) h += '<h3>준비 완료 때 놓아둔 모습</h3>' + r.ready.map(img).join('');
+      if (r.apply && r.apply.length) h += '<h3>신청할 때 올린 사진</h3>' + r.apply.map(img).join('');
+      body.innerHTML = h || '<p class="dv-sub">볼 수 있는 사진이 없어요.</p>';
+    };
+    if (cphMem[it.rid] && cphMem[it.rid].n === it.cph) return paint(cphMem[it.rid].r);
+    post({ action: 'driverCustPhotos', key: st.key, id: it.rid }).then(function (r) {
+      if (!r || !r.ok) { body.innerHTML = '<p class="dv-sub">사진을 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.</p>'; return; }
+      cphMem[it.rid] = { n: it.cph, r: r }; paint(r);
+    }).catch(function () { body.innerHTML = '<p class="dv-sub">인터넷 연결을 확인하고 다시 눌러 주세요.</p>'; });
+  }
+
   $('list').addEventListener('click', function (e) {
     var li = e.target.closest('.dv-item'); if (!li) return;
     var id = li.getAttribute('data-id');
@@ -223,6 +248,7 @@
       if (w === '0') { mark(it, '완료'); return; }
       st.pending = { id: id, done: true }; fileIn.click(); return;   // 카메라는 누른 순간에 열어야 함(아이폰)
     }
+    if (e.target.closest('button[data-cph]')) { showCustPhotos(it); return; }
     if (e.target.closest('button[data-addphoto]')) { st.pending = { id: id, done: false }; fileIn.click(); return; }
     var b = e.target.closest('button[data-act]'); if (!b) return;
     var act = b.getAttribute('data-act');
