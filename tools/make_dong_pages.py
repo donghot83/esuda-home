@@ -28,7 +28,7 @@ DONG=[
 ('gimpo','김포시','masan','마산동',['마산역','한강신도시 마산 단지'],['gurae','janggi']),
 ]
 NAME={d[2]:d[3] for d in DONG}
-HOUR='저녁 7시~새벽 4시'
+HOUR='저녁 7시~새벽 2시'
 for par,gu,slug,ko,marks,near in DONG:
     pko,city=P[par]
     url=f'{BASE}{par}/{slug}/'
