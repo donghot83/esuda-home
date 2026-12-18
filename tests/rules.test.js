@@ -42,7 +42,9 @@ test('날짜: 남쪽은 홀수일만, 북쪽은 짝수일만, 주말·지난날 
   assert.strictEqual(R.checkDate('2026-11-18', 'north', o).open, true);   // 수 18 짝수
   assert.strictEqual(R.checkDate('2026-11-15', 'south', o).reason, 'weekend'); // 일 15 홀수지만 주말
   assert.strictEqual(R.checkDate('2026-11-10', 'north', o).reason, 'past');
-  assert.strictEqual(R.checkDate('2027-01-28', 'south', o).reason, 'horizon'); // 30일 뒤까지만 달력 표시
+  assert.strictEqual(R.checkDate('2027-02-27', 'south', o).reason, 'weekend'); // 2월 말까지 달력 표시(27일은 토요일)
+  assert.strictEqual(R.checkDate('2027-02-26', 'north', o).open, true);  // 금 26 짝수
+  assert.strictEqual(R.checkDate('2027-03-01', 'south', o).reason, 'horizon'); // 3월부터는 아직 닫힘
   assert.strictEqual(R.checkDate('2026-02-30', 'south', o).reason, 'invalid');
 });
 
@@ -89,12 +91,19 @@ test('마감: 직원이 지정한 날짜·기간·구역이 닫히고 안내 문
   assert.strictEqual(R.checkDate('2026-11-25', 'south', o).open, true); // 남쪽은 그 기간에도 열림
 });
 
-test('달력: 오늘부터 horizonDays 뒤까지, 열린 날은 모두 같은 홀짝', () => {
+test('달력: 오늘부터 2027-02-28까지, 열린 날은 모두 같은 홀짝', () => {
   const cal = R.calendar('south', { today: TODAY });
-  assert.strictEqual(cal.length, R.CONFIG.horizonDays + 1);
+  assert.strictEqual(cal[cal.length - 1].date, '2027-02-28');
   assert.strictEqual(cal[0].date, TODAY);
   cal.filter(d => d.open).forEach(d => assert.strictEqual(+d.date.slice(8) % 2, 1));
   assert.ok(cal.some(d => d.open));
+});
+
+test('예약 기간: 2월 28일이 가까워져도 최소 30일은 계속 열림', () => {
+  assert.strictEqual(R.horizonEnd('2026-12-18'), '2027-02-28');
+  assert.strictEqual(R.horizonEnd('2027-02-20'), '2027-03-22');
+  const cal = R.calendar('north', { today: '2027-02-20' });
+  assert.strictEqual(cal[cal.length - 1].date, '2027-03-22');
 });
 
 test('한국 시간 기준 오늘: UTC 15:30 은 다음 날', () => {
