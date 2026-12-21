@@ -5,6 +5,7 @@ BASE = 'https://esuda.kr/'
 KAKAO = 'https://pf.kakao.com/_DxoHVG/chat'
 KAKAO_HOME = 'https://pf.kakao.com/_DxoHVG'
 BLOG = 'https://blog.naver.com/esudakorea01'
+DAANGN = 'https://www.daangn.com/kr/local-profile/vp1zuqx43rw3/'  # 당근 비즈프로필 '의류수거업체 이수다' (12-21 대표 제공)
 BIZ_ID = BASE + '#business'
 
 # 수거 시간 (2026-12-21 대표 확정): 평일만, 토·일 휴무

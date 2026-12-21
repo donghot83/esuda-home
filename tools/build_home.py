@@ -33,7 +33,7 @@ biz = [{"@context": "https://schema.org", "@type": "WebSite", "@id": F.BASE + "#
              "hoursAvailable": {"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], "opens": "21:00", "closes": "04:00"}}},
             {"@type": "Offer", "itemOffered": {"@type": "Service", "name": "일산·김포 헌옷 비대면 방문수거", "url": F.BASE + "ilsan/",
              "hoursAvailable": {"@type": "OpeningHoursSpecification", "dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], "opens": "19:00", "closes": "02:00"}}}]},
-        "sameAs": [F.KAKAO_HOME, F.BLOG]}]
+        "sameAs": [F.KAKAO_HOME, F.BLOG, F.DAANGN]}]
 
 ld1 = '<script type="application/ld+json">\n' + json.dumps(biz, ensure_ascii=False) + '\n</script>'
 ld2 = '<script type="application/ld+json">' + json.dumps(F.faq_ld(F.HOME_FAQS), ensure_ascii=False) + '</script>'
