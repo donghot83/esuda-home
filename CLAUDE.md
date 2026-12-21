@@ -27,7 +27,9 @@
 ## 작업 규칙
 - 변경은 새 브랜치 → PR → 대표 확인 → 머지(GitHub Pages 배포). 작업 전 최신 main을 받음
 - 새 정보 글은 주 1개, 시안을 먼저 보여 주고 대표 OK 후 PR
-- 구·동 페이지: tools/make_gu_pages.py · make_dong_pages.py · make_region_pages.py로 생성. 사례 카드: tools/cases/cases.json → render.py(최신 3건)
+- 운영 기준 문구(FAQ·수거 시간·품목)는 tools/site_facts.py 한 곳에서 고친 뒤 `python3 tools/build_all.py` 실행 → 메인·지역·구·동 페이지 FAQ와 FAQ JSON-LD, llms.txt, sitemap.xml, rss.xml이 함께 바뀌고 tools/check_site.py가 금지 표현·FAQ 불일치·누락을 검사함(PR마다 GitHub Actions에서도 자동 검사)
+- 구·동 페이지: tools/make_gu_pages.py · make_dong_pages.py · make_region_pages.py로 생성(build_all.py가 순서대로 실행). 사례 카드: tools/cases/cases.json → render.py(최신 3건)
+- 홈페이지 카톡 버튼 클릭·유입 경로(chatgpt·naver 등)는 assets/track.js가 예약 서버 방문기록 탭에 hp_view·hp_kakao 단계로 기록(개인정보 없음)
 - 사례 카드: 제목 = 고객이 실제로 물은 질문, 한두 줄 답, 동·주거형태·kg. 기사 시점 서술 금지. 고객 이름·주소·연락처·계좌 절대 금지
 - 문구를 바꾸면 화면 글, FAQ JSON-LD, llms.txt를 함께 고치고 세 곳을 검색해 확인
 - 새 페이지는 sitemap.xml과 llms.txt에 추가. main에 반영되면 IndexNow 워크플로가 Bing에 자동 알림
