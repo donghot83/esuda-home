@@ -1,6 +1,8 @@
-import os,json
+import os,json,sys
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+import site_facts as F
 PH=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'real_photos.json'),encoding='utf-8'))
-R='/home/user/esuda-home'
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE='https://esuda.kr/'
 K='<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.8 1.9 5.3 4.7 6.7l-1 3.7c-.1.3.3.6.6.4l4.4-2.9c.4 0 .9.1 1.3.1 5.5 0 10-3.6 10-8S17.5 3 12 3z"/></svg>'
 L='https://pf.kakao.com/_DxoHVG/chat'
@@ -8,10 +10,10 @@ def btn(pos,text,cls=''):
     return f'<a class="btn-kakao {cls}" href="{L}" target="_blank" rel="noopener" data-pos="{pos}">{K}<span>{text}</span></a>'
 regions=[
  dict(slug='gimpo',ko='김포',map='area-gimpo',full='김포시',
-  sub='김포 한강신도시·풍무 헌옷 방문수거',scope='한강신도시·풍무·사우 아파트',
-  areas=['풍무동','사우동','북변동','걸포동','감정동','장기동','운양동','구래동','마산동'],
-  lead='한강신도시와 풍무·사우·걸포, 김포 아파트 단지라면 수거일에 문 앞에 두시면 됩니다.',
-  faq=[('김포 어느 동네까지 오시나요?','한강신도시(장기·운양·구래·마산)와 풍무·사우·걸포 아파트 단지 위주로 방문합니다. 그 밖의 동네는 카톡으로 먼저 문의해 주세요. 카톡으로 주소만 남겨주시면 수거일에 맞춰 문 앞에서 가져가요.')]),
+  sub='김포시 전 지역 헌옷 방문수거',scope='한강신도시·풍무·사우부터 통진·양촌까지 김포시 전 지역',
+  areas=['풍무동','사우동','북변동','걸포동','감정동','장기동','운양동','구래동','마산동','고촌읍','통진읍','양촌읍','대곶면','월곶면','하성면'],
+  lead='한강신도시와 풍무·사우·걸포는 물론 고촌·통진·양촌·대곶·월곶·하성까지, 김포시 어디든 수거일에 문 앞에 두시면 됩니다.',
+  faq=[('김포 어느 동네까지 오시나요?','김포시 전 지역을 방문합니다. 한강신도시(장기·운양·구래·마산), 풍무·사우·걸포, 고촌·통진·양촌·대곶·월곶·하성까지 아파트·빌라·주택 모두 가능해요. 카톡으로 주소만 남겨주시면 수거일에 맞춰 문 앞에서 가져가요.')]),
  dict(slug='ilsan',ko='일산',map='area-ilsan',full='고양시 일산',
   sub='일산 신도시 아파트 헌옷 방문수거',scope='일산동구·일산서구',
   areas=['주엽동','대화동','마두동','백석동','장항동','정발산동','탄현동','일산동','중산동','풍산동','식사동'],
@@ -30,10 +32,11 @@ for r in regions:
     title=f'{ko} 헌옷수거 · 헌옷 방문수거 · 헌옷 매입 | 이수다'
     desc=f"{r['full']} 헌옷수거는 이수다. {r.get('scope',ko+' 전 지역')} 문 앞 비대면 방문수거, 15kg 이상 매입·15kg 미만 무료 수거. 카톡으로 간편 신청하세요."
     kw=', '.join([f'{ko} 헌옷수거',f'{ko} 헌옷방문수거',f'{ko} 헌옷매입',f'{ko} 옷 수거']+[f'{a} 헌옷수거' for a in r['areas'][:10]])
-    ld={"@context":"https://schema.org","@type":"LocalBusiness","name":"이수다","description":desc,"url":url,"image":BASE+"assets/og.png","areaServed":r['full'],"sameAs":["https://pf.kakao.com/_DxoHVG"]}
+    ld=F.service_ld(url,{'seoul':'서울특별시','ilsan':'고양시 일산동구·일산서구','gimpo':'김포시'}[s],s,desc)
+    crumb=F.crumb_ld([('이수다',BASE),(f'{ko} 헌옷수거',url)])
     others=' '.join(f'<a href="../{o["slug"]}/">{o["ko"]} 헌옷수거</a>' for o in regions if o['slug']!=s)
     chips=''.join(f'<li>{a}</li>' for a in r['areas'])
-    faqs=r['faq']+[(f'{ko} 수거일은 언제인가요?',f'{ko}는 지역별 수거일 {"저녁 9시~새벽 4시" if s=="seoul" else "저녁 7시~새벽 2시"} 사이에 비대면으로 가져가요. 희망 날짜를 알려 주시면 가까운 수거일로 잡아 드려요.'),('15kg이 안 되어도 수거하나요?','네. 15kg 미만도 무료로 수거해요. 양이 적어도 편하게 신청하세요.'),('헌옷 매입 가격은 얼마인가요?','매입 가격은 수출 시세에 따라 달라져요. 카카오채널로 문의하시면 현재 기준을 바로 안내해 드려요.'),('어떻게 담아서 내놓으면 되나요?','집에 있는 비닐, 박스, 쇼핑백 어디에 담아도 괜찮아요. 젖거나 심하게 오염된 옷은 수거가 어려워요.'),('입금은 언제 되나요?','센터에서 고객별로 따로 계량하고, 약 3일 안에 계량 사진과 함께 계좌로 입금해 드려요.')]
+    faqs=F.area_faqs(ko,F.HOURS[s],r['faq'])
     caps=PH.get(_k)
     photoh=('' if not caps else f'''
  <section class="realsec">
@@ -44,8 +47,8 @@ for r in regions:
    <div class="real">'''+''.join(f'<figure><img src="../assets/img/real/{_k}-{i+1}.webp" alt="{ko} 헌옷수거 실제 사진 - {c}" loading="lazy"><figcaption>{c}</figcaption></figure>' for i,c in enumerate(caps))+'''</div>
   </div>
  </section>''')
-    faqh=''.join(f'<details><summary>{q}</summary><p>{a}</p></details>' for q,a in faqs)
-    faqld={"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":a}} for q,a in faqs]}
+    faqh=F.faq_html(faqs)
+    faqld=F.faq_ld(faqs)
     html=f'''<!doctype html>
 <html lang="ko">
 <head>
@@ -65,6 +68,7 @@ for r in regions:
 <meta name="theme-color" content="#ffffff">
 <script type="application/ld+json">{json.dumps(ld,ensure_ascii=False)}</script>
 <script type="application/ld+json">{json.dumps(faqld,ensure_ascii=False)}</script>
+<script type="application/ld+json">{json.dumps(crumb,ensure_ascii=False)}</script>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="../assets/style.css?v=11">
@@ -123,7 +127,7 @@ section[style] .step{{background:#fff}}
    <div class="steps">
     <div class="step"><span class="n">STEP 1</span><img src="../assets/img/step-apply.webp" alt="" width="400" height="400"><h3>카톡 신청</h3><p>주소와 대략적인 양을 남겨주세요.</p></div>
     <div class="step"><span class="n">STEP 2</span><img src="../assets/img/step-schedule.webp" alt="" width="400" height="400"><h3>일정 조율</h3><p>가까운 {ko} 수거일로 잡아 드려요.</p></div>
-    <div class="step"><span class="n">STEP 3</span><img src="../assets/img/step-pickup.webp" alt="" width="400" height="400"><h3>비대면 수거</h3><p>문 앞에 두시면 저녁~새벽 사이 가져가요.</p></div>
+    <div class="step"><span class="n">STEP 3</span><img src="../assets/img/step-pickup.webp" alt="" width="400" height="400"><h3>비대면 수거</h3><p>평일 밤, 문 앞이나 공동현관 안쪽에서 가져가요.</p></div>
     <div class="step"><span class="n">STEP 4</span><img src="../assets/img/step-weigh.webp" alt="" width="400" height="400"><h3>계량 · 입금</h3><p>센터에서 계량 후 약 3일 안에 입금해요.</p></div>
    </div>
   </div>
@@ -165,15 +169,13 @@ section[style] .step{{background:#fff}}
  </div>
 </footer>
 <div class="fixed">{btn(s+"-fixed","카톡 간편 신청하기")}</div>
+<script src="../assets/track.js?v=1" defer></script>
 </body>
 </html>
 '''
     os.makedirs(f'{R}/{s}',exist_ok=True)
     open(f'{R}/{s}/index.html','w',encoding='utf-8').write(html)
-# sitemap
-urls=['']+[r['slug']+'/' for r in regions]
-sm='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join(f'  <url><loc>{BASE}{u}</loc><lastmod>2026-11-12</lastmod></url>\n' for u in urls)+'</urlset>\n'
-open(f'{R}/sitemap.xml','w').write(sm)
+# sitemap·rss·llms.txt는 tools/build_meta.py 가 만든다 (build_all.py)
 print('ok')
 
 # 지역 페이지를 다시 만들면 실제 사례 카드(tools/cases)도 다시 넣는다
