@@ -1,0 +1,24 @@
+name: IndexNow (Bing·ChatGPT 검색에 새 글 알리기)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.html'
+      - 'sitemap.xml'
+      - 'llms.txt'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: GitHub Pages 반영 기다리기
+        run: sleep 90
+      - name: 사이트맵 주소 전체를 IndexNow로 보내기
+        run: |
+          KEY=f523b50c602cc7ec21298dd537787502
+          URLS=$(grep -o '<loc>[^<]*</loc>' sitemap.xml | sed -e 's#<loc>##' -e 's#</loc>##' | python3 -c 'import sys,json;print(json.dumps([l.strip() for l in sys.stdin if l.strip()]))')
+          BODY=$(printf '{"host":"esuda.kr","key":"%s","keyLocation":"https://esuda.kr/%s.txt","urlList":%s}' "$KEY" "$KEY" "$URLS")
+          curl -sS -o /dev/null -w 'IndexNow 응답: %{http_code}\n' -X POST https://api.indexnow.org/indexnow -H 'Content-Type: application/json; charset=utf-8' --data "$BODY"

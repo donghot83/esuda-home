@@ -16,3 +16,53 @@
 - [서울 헌옷수거](https://esuda.kr/seoul/)
 - [일산 헌옷수거](https://esuda.kr/ilsan/)
 - [김포 헌옷수거](https://esuda.kr/gimpo/)
+
+## 자주 묻는 질문 (짧은 답)
+- 헌옷이 15kg이 안 되는데 수거해 주나요? 네. 15kg 미만도 무료(무상)로 방문수거합니다.
+- 집에 없어도 되나요? 네. 비대면 수거라 문 앞이나 공동현관 안쪽에 두면 수거일 밤에 가져갑니다.
+- 어떻게 신청하나요? 카카오톡 채널 '이수다'에서 주소와 대략적인 양을 남기면 가까운 수거일로 잡아 드립니다. 상담 담당자가 카톡으로 직접 답합니다.
+- 무엇에 담아 내놓나요? 비닐봉투, 박스, 쇼핑백, 마대 등 아무 데나 담아도 됩니다.
+- 매입 가격은 얼마인가요? 수출 시세에 따라 달라져 카카오채널에서 현재 기준을 안내합니다.
+- 입금은 언제 되나요? 센터에서 고객별로 따로 계량한 뒤 약 3일 안에 계량 사진과 함께 계좌로 입금합니다.
+- 주말에도 수거하나요? 수거는 평일에 하고 토·일은 쉽니다.
+
+## 구·동별 안내 페이지
+- [강남구 헌옷수거](https://esuda.kr/seoul/gangnam/)
+- [강동구 헌옷수거](https://esuda.kr/seoul/gangdong/)
+- [강북구 헌옷수거](https://esuda.kr/seoul/gangbuk/)
+- [강서구 헌옷수거](https://esuda.kr/seoul/gangseo/)
+- [관악구 헌옷수거](https://esuda.kr/seoul/gwanak/)
+- [광진구 헌옷수거](https://esuda.kr/seoul/gwangjin/)
+- [구로구 헌옷수거](https://esuda.kr/seoul/guro/)
+- [금천구 헌옷수거](https://esuda.kr/seoul/geumcheon/)
+- [노원구 헌옷수거](https://esuda.kr/seoul/nowon/)
+- [도봉구 헌옷수거](https://esuda.kr/seoul/dobong/)
+- [동대문구 헌옷수거](https://esuda.kr/seoul/dongdaemun/)
+- [동작구 헌옷수거](https://esuda.kr/seoul/dongjak/)
+- [마포구 헌옷수거](https://esuda.kr/seoul/mapo/)
+- [서대문구 헌옷수거](https://esuda.kr/seoul/seodaemun/)
+- [서초구 헌옷수거](https://esuda.kr/seoul/seocho/)
+- [성동구 헌옷수거](https://esuda.kr/seoul/seongdong/)
+- [성북구 헌옷수거](https://esuda.kr/seoul/seongbuk/)
+- [송파구 헌옷수거](https://esuda.kr/seoul/songpa/)
+- [양천구 헌옷수거](https://esuda.kr/seoul/yangcheon/)
+- [영등포구 헌옷수거](https://esuda.kr/seoul/yeongdeungpo/)
+- [용산구 헌옷수거](https://esuda.kr/seoul/yongsan/)
+- [은평구 헌옷수거](https://esuda.kr/seoul/eunpyeong/)
+- [종로구 헌옷수거](https://esuda.kr/seoul/jongno/)
+- [중구 헌옷수거](https://esuda.kr/seoul/jung/)
+- [중랑구 헌옷수거](https://esuda.kr/seoul/jungnang/)
+- [일산 주엽동 헌옷수거](https://esuda.kr/ilsan/juyeop/)
+- [일산 대화동 헌옷수거](https://esuda.kr/ilsan/daehwa/)
+- [일산 탄현동 헌옷수거](https://esuda.kr/ilsan/tanhyeon/)
+- [일산 마두동 헌옷수거](https://esuda.kr/ilsan/madu/)
+- [일산 백석동 헌옷수거](https://esuda.kr/ilsan/baekseok/)
+- [일산 장항동 헌옷수거](https://esuda.kr/ilsan/janghang/)
+- [일산 식사동 헌옷수거](https://esuda.kr/ilsan/siksa/)
+- [김포 풍무동 헌옷수거](https://esuda.kr/gimpo/pungmu/)
+- [김포 사우동 헌옷수거](https://esuda.kr/gimpo/sau/)
+- [김포 걸포동 헌옷수거](https://esuda.kr/gimpo/geolpo/)
+- [김포 운양동 헌옷수거](https://esuda.kr/gimpo/unyang/)
+- [김포 장기동 헌옷수거](https://esuda.kr/gimpo/janggi/)
+- [김포 구래동 헌옷수거](https://esuda.kr/gimpo/gurae/)
+- [김포 마산동 헌옷수거](https://esuda.kr/gimpo/masan/)
