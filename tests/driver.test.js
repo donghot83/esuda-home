@@ -83,7 +83,9 @@ test('기사님 지도: 좌표와 출발지, 확정 전엔 동선 미리보기 �
   assert.strictEqual(by('덕양손님').pv, 1); assert.strictEqual(by('은평손님').pv, 2); // 일산·덕양 쪽부터
   assert.strictEqual(by('은평손님').lat, 37.61);
   env.ctx.routeDate('2026-11-16');
-  const r2 = post(env, { action: 'driverList', key: 'GOODKEY123', date: '2026-11-16' });
+  const stale = post(env, { action: 'driverList', key: 'GOODKEY123', date: '2026-11-16' });
+  assert.strictEqual(stale.cached, true);   // 2026-12-21: 지워진 직후엔 직전 저장본을 바로 주고, 화면이 뒤에서 fresh 로 다시 받음
+  const r2 = post(env, { action: 'driverList', key: 'GOODKEY123', date: '2026-11-16', fresh: true });
   assert.strictEqual(r2.preview, false);
   assert.strictEqual(JSON.stringify(r2.items.map(x => x.no + x.name)), JSON.stringify(['1덕양손님', '2은평손님']));
 });
@@ -99,8 +101,10 @@ test('2026-11-17 속도: 목록 1분 캐시 — 다시 열면 캐시, 새로고�
   assert.strictEqual(q({ fresh: true }).items.length, 2); // 새로고침은 최신
   const id = q().items[0].id;
   post(env, { action: 'driverMark', key: 'GOODKEY123', date: '2026-11-16', id, state: '완료' });
-  const r = q();
-  assert.ok(!r.cached); assert.strictEqual(r.items.find(x => x.id === id).state, '완료');
+  const r = q();   // 2026-12-21: 완료 눌러도 저장본은 안 지우고 그 줄만 고침 → 바로 뜨고 완료도 보임
+  assert.strictEqual(r.cached, true); assert.strictEqual(r.items.find(x => x.id === id).state, '완료');
+  post(env, { action: 'driverMark', key: 'GOODKEY123', date: '2026-11-16', id, state: '' });
+  assert.strictEqual(q().items.find(x => x.id === id).state, q({ fresh: true }).items.find(x => x.id === id).state);   // 되돌림도 새로 만든 것과 같음
   assert.strictEqual(q({ key: 'BAD' }).error, 'forbidden');   // 캐시가 있어도 코드 확인 먼저
 });
 
@@ -121,4 +125,17 @@ test('2026-11-17 준비완료 시각: 시트가 날짜로 바꿔 저장해도 �
   env.sheet('예약').rows[1][c] = new Date('2026-11-17T08:31:00Z');   // 시트가 날짜로 바꾼 경우
   const it = post(env, { action: 'driverList', key: 'GOODKEY123', date: '2026-11-16', fresh: true }).items.find(x => x.rid === a.reservationId);
   assert.strictEqual(it.ready, '11-17 17:31');
+});
+
+test('2026-12-21 저장본이 지워진 직후(준비완료·장부 변경 등)에도 직전 저장본을 바로 주고, 새로고침은 최신', () => {
+  const L = { '11월 매입금액': [HEAD, [null, D('2026-11-16'), '직전손님', '은평구', '가상로 7']] };
+  const env = createEnv({ now: NOW, ledger: L, props: { DRIVER_KEY: 'GOODKEY123' } });
+  const q = o => post(env, Object.assign({ action: 'driverList', key: 'GOODKEY123', date: '2026-11-16' }, o));
+  q();
+  env.ledger['11월 매입금액'].rows.push([null, D('2026-11-16'), '새손님', '마포구', '가상로 9']);
+  env.ctx.driverCacheClear_('2026-11-16');
+  const r = q();
+  assert.strictEqual(r.cached, true); assert.strictEqual(r.items.length, 1);   // 기다리지 않고 직전 것
+  assert.strictEqual(q({ fresh: true }).items.length, 2);
+  assert.strictEqual(q().items.length, 2);   // 최신으로 다시 저장됨
 });

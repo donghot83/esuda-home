@@ -96,7 +96,7 @@ function createEnv(opts = {}) {
   const created = [];
   const drive = { folders: {}, files: [] };
   const mails = [];
-  const fetches = [];
+  const fetches = [], fetchAlls = [];
   Object.entries(opts.ledger || {}).forEach(([n, rows]) => { ledgerSheets[n] = makeGrid(n, rows); });
   if (opts.ledgerFail) props.LEDGER_ID = 'LEDGER';
   let locked = false, docLocked = false;
@@ -130,10 +130,12 @@ function createEnv(opts = {}) {
         drive.folders[id] = f; return f; }
     },
     MailApp: { sendEmail: m => { mails.push(m); } },
-    UrlFetchApp: { fetch: (url, o) => { if (/\/kakao\/v2\/templates\//.test(url)) { const t = (opts.templates || {})[decodeURIComponent(url.split('/').pop())]; return { getResponseCode: () => (t ? 200 : 404), getContentText: () => JSON.stringify(t || {}) }; }
+    UrlFetchApp: { fetchAll: reqs => reqs.map(q => { fetchAlls.push(q.url); const m = /\/drive\/v3\/files\/([^?]+)\?alt=media/.exec(q.url); const f = m && drive.files.find(x => x.getId() === decodeURIComponent(m[1]));   // 2026-12-21 드라이브 파일 동시에 받기
+        return { getResponseCode: () => (f ? 200 : 404), getBlob: () => ({ getBytes: () => (f ? f.bytes : []) }) }; }),
+      fetch: (url, o) => { if (/\/kakao\/v2\/templates\//.test(url)) { const t = (opts.templates || {})[decodeURIComponent(url.split('/').pop())]; return { getResponseCode: () => (t ? 200 : 404), getContentText: () => JSON.stringify(t || {}) }; }
       fetches.push({ url, o, body: JSON.parse(o.payload) }); const r = opts.fetchReply || { code: 200, body: { failedMessageList: [] } };
       return { getResponseCode: () => r.code, getContentText: () => JSON.stringify(r.body) }; } },
-    ScriptApp: { getProjectTriggers: () => (opts.noTrigger ? [] : [{ getHandlerFunction: () => 'syncLedgerPending' }]) },
+    ScriptApp: { getOAuthToken: () => 'FAKETOKEN', getProjectTriggers: () => (opts.noTrigger ? [] : [{ getHandlerFunction: () => 'syncLedgerPending' }]) },
     Logger: { log() {} },
     Maps: { newGeocoder: () => ({ setRegion() { return this; }, setLanguage() { return this; },
       geocode: q => { const g = (opts.geo || {})[q]; return g ? { results: [{ geometry: { location: { lat: g[0], lng: g[1] } } }] } : { results: [] }; } }) },
@@ -180,7 +182,7 @@ function createEnv(opts = {}) {
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'server/apps-script/PayFix.gs'), 'utf8'), ctx, { filename: 'PayFix.gs' });
   const call = (fn, arg) => JSON.parse(ctx[fn](arg).text);
   return {
-    ctx, sheets, ledger: ledgerSheets, otherLedgers, props, created, drive, mails, fetches,
+    ctx, sheets, ledger: ledgerSheets, otherLedgers, props, created, drive, mails, fetches, fetchAlls,
     get: params => call('doGet', { parameter: params }),
     post: body => call('doPost', { postData: { contents: JSON.stringify(body) } }),
     sheet: n => sheets[n],
