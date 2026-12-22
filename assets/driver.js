@@ -78,6 +78,7 @@
       $('dayZone').textContent = r.weekend ? '주말 휴무' : (r.route || r.zone + ' · 동선 확정 전(17시)');
       $('msg').textContent = !r.ledger ? '장부에 이 달 시트가 없어요.' : (r.items.length ? '' : '이날 수거 예약이 없어요.');
       render();
+      setTimeout(prefetchCustPhotos, 800);   // 2026-12-21 목록 최신화 요청이 먼저 가게 조금 뒤에
   }
 
   function sorted() {
@@ -230,11 +231,36 @@
       if (r.apply && r.apply.length) h += '<h3>신청할 때 올린 사진</h3>' + r.apply.map(img).join('');
       body.innerHTML = h || '<p class="dv-sub">볼 수 있는 사진이 없어요.</p>';
     };
-    if (cphMem[it.rid] && cphMem[it.rid].n === it.cph) return paint(cphMem[it.rid].r);
-    post({ action: 'driverCustPhotos', key: st.key, id: it.rid }).then(function (r) {
+    var c = cphMem[it.rid];
+    if (c && c.n === it.cph && c.r) return paint(c.r);
+    getCustPhotos(it).then(function (r) {
       if (!r || !r.ok) { body.innerHTML = '<p class="dv-sub">사진을 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.</p>'; return; }
-      cphMem[it.rid] = { n: it.cph, r: r }; paint(r);
+      paint(r);
     }).catch(function () { body.innerHTML = '<p class="dv-sub">인터넷 연결을 확인하고 다시 눌러 주세요.</p>'; });
+  }
+  /* 2026-12-21 사진 보기 속도(대표 요청): 받는 중인 요청은 같이 씀(누르면 새로 안 보내고 이어받음) */
+  function getCustPhotos(it) {
+    var c = cphMem[it.rid];
+    if (c && c.n === it.cph) return c.p;
+    var p = post({ action: 'driverCustPhotos', key: st.key, id: it.rid });
+    var m = cphMem[it.rid] = { n: it.cph, p: p, r: null };
+    p.then(function (r) { if (r && r.ok) m.r = r; else if (cphMem[it.rid] === m) delete cphMem[it.rid]; })
+      .catch(function () { if (cphMem[it.rid] === m) delete cphMem[it.rid]; });
+    return p;
+  }
+  /* 목록이 뜨면 고객 사진을 뒤에서 미리 받아 둠(두 건씩) → 누르면 바로 보임. 사진은 이 화면 메모리에만 */
+  var cphQ = [], cphRun = 0;
+  function prefetchCustPhotos() {
+    cphQ = sorted().filter(function (it) { return it.cph && it.rid && !it.cancelled && it.state !== '완료'; });
+    pumpCph();
+  }
+  function pumpCph() {
+    while (cphRun < 2 && cphQ.length) {
+      var it = cphQ.shift(), c = cphMem[it.rid];
+      if (c && c.n === it.cph) continue;
+      cphRun++;
+      getCustPhotos(it).catch(function () {}).then(function () { cphRun--; pumpCph(); });
+    }
   }
 
   $('list').addEventListener('click', function (e) {

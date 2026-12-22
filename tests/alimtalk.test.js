@@ -238,6 +238,9 @@ test('2026-12-18 고객 사진: 준비 완료 때 사진(최대 3장) → 기사
   assert.strictEqual(e.post({ action: 'driverCustPhotos', key: 'BAD', id: a.reservationId }).error, 'forbidden');
   const p = e.post({ action: 'driverCustPhotos', key: 'GOODKEY123', id: a.reservationId });
   assert.strictEqual(p.ready.length, 3); assert.strictEqual(p.ready[0], img); assert.strictEqual(p.apply.length, 0);
+  // 2026-12-21 속도: 세 장을 한꺼번에 받음(드라이브 동시 요청), 파일ID는 목록 만들 때 저장본에 둬서 예약 시트를 다시 안 읽음
+  assert.strictEqual(e.fetchAlls.length, 3);
+  assert.ok(!JSON.stringify(e.post({ action: 'driverList', key: 'GOODKEY123', date: '2026-11-18' })).includes('FILE'));   // 파일ID는 휴대폰으로 안 보냄
   // 신청 때 사진 칸(실제 드라이브 주소 형식) → 파일ID
   assert.deepStrictEqual(Array.from(e.ctx.applyPhotoIds_('ESD-261118-AB12_1.jpg https://drive.google.com/file/d/1AbCdEfGhIjKlMn_op-Q/view?usp=drivesdk\nESD-261118-AB12_2.jpg https://drive.google.com/open?id=1ZyXwVuTsRqPoN')), ['1AbCdEfGhIjKlMn_op-Q', '1ZyXwVuTsRqPoN']);
 });
