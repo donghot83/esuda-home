@@ -8,6 +8,9 @@
   var k = localStorage.getItem('esuda_driver_key'), c = window.ESUDA_APPLY || {};
   var api = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) ? '/api' : c.apiUrl;   // 로컬 미리보기는 가짜 서버
   if (!k || !api) return;
+  /* 2026-12-21 첫 접속 속도(대표 요청): 이 휴대폰에서 마지막으로 본 목록(12시간 안)을 서버 답을 기다리지 않고 먼저 보여 줌 */
+  try { var L = JSON.parse(localStorage.getItem('esuda_driver_last') || 'null'); var n = new Date(Date.now() + 9 * 3600e3 - 6 * 3600e3).toISOString().slice(0, 10);   /* 기사님 기본 날짜: 한국 시간 새벽 6시 전이면 전날 */
+  if (L && L.data && L.data.date === n && Date.now() - L.at < 12 * 3600e3) window.ESUDA_LAST = L.data; else localStorage.removeItem('esuda_driver_last'); } catch (e2) {}
   window.ESUDA_EARLY = fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'driverList', key: k, date: '', fresh: false }) })
     .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
   window.ESUDA_EARLY.catch(function () {});
@@ -17,7 +20,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="../assets/favicon-32.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" media="print" onload="this.media='all'">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="../assets/driver.css?v=6">
 </head>
 <body>
@@ -59,7 +62,7 @@
   <button type="button" id="btnLogout" class="dv-link">코드 다시 넣기</button>
 </main>
 
-<script src="../assets/driver.js?v=13"></script>
+<script src="../assets/driver.js?v=14"></script>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" onload="window.ESUDA_MAP_READY && window.ESUDA_MAP_READY()"></script>
 </body>
 </html>

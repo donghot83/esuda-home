@@ -3,6 +3,8 @@
   'use strict';
   var CFG = window.ESUDA_APPLY || {};
   var EARLY = window.ESUDA_EARLY || null; window.ESUDA_EARLY = null;
+  var LAST = window.ESUDA_LAST || null; window.ESUDA_LAST = null;
+  var LAST_STORE = 'esuda_driver_last';
   var isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   var API = isLocal ? '/api' : CFG.apiUrl; // 로컬 미리보기는 가짜 서버
   var $ = function (id) { return document.getElementById(id); };
@@ -28,8 +30,11 @@
     $('keyInput').value = '';
   }
 
-  /* 2026-11-17 속도: 본 날짜는 이 화면(메모리)에 기억 → 날짜 넘기면 바로 보여 주고 뒤에서 최신으로 바꿈.
-   * 앞뒤 날짜는 미리 받아 둠. 휴대폰 저장소에는 고객 정보를 남기지 않음(메모리만). */
+  /* 2026-11-17 속도: 본 날짜는 이 화면(메모리)에 기억 → 날짜 넘기면 바로 보여 주고 뒤에서 최신으로 바꿈. 앞뒤 날짜는 미리 받아 둠.
+   * 2026-12-21 첫 접속 속도(대표 요청): 첫 화면 날짜(오늘 목록) 하나만 휴대폰에 12시간 기억 → 다음에 열면 바로 보여 주고 뒤에서 최신으로.
+   *   기사님 코드가 이미 이 휴대폰에 저장돼 있어 같은 목록을 언제든 볼 수 있으므로 위험이 늘지 않음. 코드 다시 넣기·코드 틀림이면 지움. */
+  var firstDate = '';
+  function saveLast(r) { if (r && r.ok && r.date === firstDate) { var o = {}; for (var k in r) if (k !== 'cached') o[k] = r[k]; try { localStorage.setItem(LAST_STORE, JSON.stringify({ at: Date.now(), data: o })); } catch (e) {} } }
   var mem = {}, seq = 0;
   function prefetch(date) {
     [-1, 1].forEach(function (k) {
@@ -41,17 +46,21 @@
   function fetchList(date, fresh) {
     var my = ++seq;
     if (date && mem[date] && !fresh) { show(mem[date]); $('msg').textContent = ''; }
+    else if (!date && LAST && !fresh) { show(LAST); $('msg').textContent = '최신 목록 확인 중…'; }   // 2026-12-21 마지막에 본 목록 먼저
     else $('msg').textContent = '불러오는 중…';
+    LAST = null;
     st.busy = true;
     var early = !date && !fresh && EARLY; EARLY = null;   // 2026-12-17: 첫 목록은 페이지 머리에서 미리 보낸 요청을 이어받음
     (early || post({ action: 'driverList', key: st.key, date: date || '', fresh: !!fresh })).then(function (r) {
       if (my !== seq) return;   // 그사이 다른 날짜를 눌렀으면 버림
       st.busy = false;
       if (!r.ok) {
-        if (r.error === 'forbidden') { save(KEY_STORE, ''); st.key = ''; showKey('코드가 맞지 않아요. 대표님께 새 코드를 받아 주세요.'); return; }
+        if (r.error === 'forbidden') { save(KEY_STORE, ''); save(LAST_STORE, ''); st.key = ''; showKey('코드가 맞지 않아요. 대표님께 새 코드를 받아 주세요.'); return; }
         $('msg').textContent = '목록을 못 불러왔어요. 잠시 뒤 새로고침해 주세요.'; return;
       }
       mem[r.date] = r;
+      if (!date && !firstDate) firstDate = r.date;
+      saveLast(r);
       show(r);
       prefetch(r.date);
       if (r.cached) revalidate(r.date, my);   // 저장본을 먼저 보여 줬으면 뒤에서 장부 최신으로
@@ -62,7 +71,7 @@
   function revalidate(date, my) {
     post({ action: 'driverList', key: st.key, date: date, fresh: true }).then(function (r) {
       if (!r || !r.ok) return;
-      var old = mem[date]; mem[date] = r;
+      var old = mem[date]; mem[date] = r; saveLast(r);
       if (my !== seq || st.date !== date) return;
       if (st.choose || st.items.some(function (x) { return x.uploading; })) return;
       if (old && JSON.stringify(old.items) === JSON.stringify(r.items) && old.route === r.route) return;
@@ -162,7 +171,7 @@
   }
 
   function mark(it, state, photoPending) {
-    var prev = it.state; it.state = state; st.choose = ''; render();
+    var prev = it.state; it.state = state; st.choose = ''; render(); saveLast(mem[st.date]);
     post({ action: 'driverMark', key: st.key, date: st.date, id: it.id, name: it.name, state: state, photoPending: !!photoPending }).then(function (r) {
       if (!r.ok) { it.state = prev; render(); alert('저장하지 못했어요. 다시 눌러 주세요.'); }
     }).catch(function () { it.state = prev; render(); alert('인터넷 연결을 확인하고 다시 눌러 주세요.'); });
@@ -292,7 +301,7 @@
   $('btnPrev').addEventListener('click', function () { fetchList(addDays(st.date, -1)); });
   $('btnNext').addEventListener('click', function () { fetchList(addDays(st.date, 1)); });
   $('btnRefresh').addEventListener('click', function () { fetchList(st.date, true); });   // 새로고침은 서버 캐시 없이 최신
-  $('btnLogout').addEventListener('click', function () { save(KEY_STORE, ''); st.key = ''; showKey(''); });
+  $('btnLogout').addEventListener('click', function () { save(KEY_STORE, ''); save(LAST_STORE, ''); st.key = ''; showKey(''); });
   $('btnKey').addEventListener('click', function () {
     var k = $('keyInput').value.replace(/\s+/g, '').toUpperCase();
     if (k.length < 6) { $('keyErr').textContent = '코드를 확인해 주세요.'; return; }
