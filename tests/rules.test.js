@@ -29,6 +29,20 @@ test('주소 분류: 확인 필요 지역과 지역 밖은 예약 불가 (카톡
   assert.strictEqual(o.ok, false); assert.strictEqual(o.reason, 'outside');
 });
 
+test('주소 분류: 김포 외곽 읍·면(통진·양촌·대곶·월곶·하성)은 예약 불가, 시내·고촌은 그대로', () => {
+  const g = (bname1, bname, road) => ({ sido: '경기', sigungu: '김포시', bname1, bname, roadAddress: road, jibunAddress: '' });
+  for (const t of ['통진읍', '양촌읍', '대곶면', '월곶면', '하성면']) {
+    const c = R.classifyAddress(g(t, '어딘가리', '경기 김포시 ' + t + ' 어딘가로 1'));
+    assert.strictEqual(c.ok, false, t); assert.strictEqual(c.reason, 'outside', t);
+  }
+  // bname1 없이 주소 글자로만 와도 막힘
+  assert.strictEqual(R.classifyAddress(g('', '마송리', '경기 김포시 통진읍 마송1로 1')).ok, false);
+  assert.strictEqual(R.classifyAddress(g('', '구래동', '경기 김포시 김포한강4로 1')).ok, true);
+  assert.strictEqual(R.classifyAddress(g('고촌읍', '신곡리', '경기 김포시 고촌읍 신곡로 1')).ok, true);
+  const v = R.validateApplication(Object.assign(good(), { address: g('양촌읍', '구래리', '경기 김포시 양촌읍 어딘가로 1') }), { today: TODAY });
+  assert.match(v.errors.address, /카카오채널/);
+});
+
 test('주소 분류: 동 단위 예외가 구 단위보다 우선', () => {
   const ex = { '서울|마포구|상암동': { zone: 'south', status: 'ok' } };
   assert.strictEqual(R.classifyAddress(addr('서울', '마포구', '상암동'), null, ex).parity, 'odd');

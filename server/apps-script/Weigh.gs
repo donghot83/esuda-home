@@ -106,9 +106,9 @@ function weighList_(b) {
   var R = rules_(), date = R.parseYmd(String(b.date || '')) ? String(b.date) : R.addDays(R.todayKST(new Date()), -1);
   // 2026-11-17 속도: 만든 목록을 30분 보관 → 화면이 먼저 보여 주고 뒤에서 fresh 로 최신화. 계량·로스·사진·장부 변경 때 지움(driverCacheClear_)
   var cache = null; try { cache = CacheService.getScriptCache(); } catch (e) {}
-  if (cache && !b.fresh) { var hit = cache.get('wgh_' + date); if (hit) { try { var o = JSON.parse(hit); o.cached = true; return o; } catch (e) {} } }
+  if (cache && !b.fresh) { var o = screenCacheGet_(cache, 'wgh_' + date); if (o) return o; }   // 2026-12-21 지워진 직후엔 직전 저장본
   var out = weighListBuild_(date, R);
-  if (cache) { try { var js = JSON.stringify(out); if (js.length < 95000) cache.put('wgh_' + date, js, 1800); } catch (e) {} }
+  if (cache) { try { var js = JSON.stringify(out); if (js.length < 95000) cache.put('wgh_' + date, js, SCREEN_CACHE_SEC); } catch (e) {} }
   return out;
 }
 function weighListBuild_(date, R) {

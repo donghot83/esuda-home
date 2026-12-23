@@ -3,6 +3,8 @@
   'use strict';
   var CFG = window.ESUDA_APPLY || {};
   var EARLY = window.ESUDA_EARLY || null; window.ESUDA_EARLY = null;
+  var LAST = window.ESUDA_LAST || null; window.ESUDA_LAST = null;
+  var LAST_STORE = 'esuda_driver_last';
   var isLocal = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   var API = isLocal ? '/api' : CFG.apiUrl; // 로컬 미리보기는 가짜 서버
   var $ = function (id) { return document.getElementById(id); };
@@ -28,8 +30,11 @@
     $('keyInput').value = '';
   }
 
-  /* 2026-11-17 속도: 본 날짜는 이 화면(메모리)에 기억 → 날짜 넘기면 바로 보여 주고 뒤에서 최신으로 바꿈.
-   * 앞뒤 날짜는 미리 받아 둠. 휴대폰 저장소에는 고객 정보를 남기지 않음(메모리만). */
+  /* 2026-11-17 속도: 본 날짜는 이 화면(메모리)에 기억 → 날짜 넘기면 바로 보여 주고 뒤에서 최신으로 바꿈. 앞뒤 날짜는 미리 받아 둠.
+   * 2026-12-21 첫 접속 속도(대표 요청): 첫 화면 날짜(오늘 목록) 하나만 휴대폰에 12시간 기억 → 다음에 열면 바로 보여 주고 뒤에서 최신으로.
+   *   기사님 코드가 이미 이 휴대폰에 저장돼 있어 같은 목록을 언제든 볼 수 있으므로 위험이 늘지 않음. 코드 다시 넣기·코드 틀림이면 지움. */
+  var firstDate = '';
+  function saveLast(r) { if (r && r.ok && r.date === firstDate) { var o = {}; for (var k in r) if (k !== 'cached') o[k] = r[k]; try { localStorage.setItem(LAST_STORE, JSON.stringify({ at: Date.now(), data: o })); } catch (e) {} } }
   var mem = {}, seq = 0;
   function prefetch(date) {
     [-1, 1].forEach(function (k) {
@@ -41,17 +46,21 @@
   function fetchList(date, fresh) {
     var my = ++seq;
     if (date && mem[date] && !fresh) { show(mem[date]); $('msg').textContent = ''; }
+    else if (!date && LAST && !fresh) { show(LAST); $('msg').textContent = '최신 목록 확인 중…'; }   // 2026-12-21 마지막에 본 목록 먼저
     else $('msg').textContent = '불러오는 중…';
+    LAST = null;
     st.busy = true;
     var early = !date && !fresh && EARLY; EARLY = null;   // 2026-12-17: 첫 목록은 페이지 머리에서 미리 보낸 요청을 이어받음
     (early || post({ action: 'driverList', key: st.key, date: date || '', fresh: !!fresh })).then(function (r) {
       if (my !== seq) return;   // 그사이 다른 날짜를 눌렀으면 버림
       st.busy = false;
       if (!r.ok) {
-        if (r.error === 'forbidden') { save(KEY_STORE, ''); st.key = ''; showKey('코드가 맞지 않아요. 대표님께 새 코드를 받아 주세요.'); return; }
+        if (r.error === 'forbidden') { save(KEY_STORE, ''); save(LAST_STORE, ''); st.key = ''; showKey('코드가 맞지 않아요. 대표님께 새 코드를 받아 주세요.'); return; }
         $('msg').textContent = '목록을 못 불러왔어요. 잠시 뒤 새로고침해 주세요.'; return;
       }
       mem[r.date] = r;
+      if (!date && !firstDate) firstDate = r.date;
+      saveLast(r);
       show(r);
       prefetch(r.date);
       if (r.cached) revalidate(r.date, my);   // 저장본을 먼저 보여 줬으면 뒤에서 장부 최신으로
@@ -62,7 +71,7 @@
   function revalidate(date, my) {
     post({ action: 'driverList', key: st.key, date: date, fresh: true }).then(function (r) {
       if (!r || !r.ok) return;
-      var old = mem[date]; mem[date] = r;
+      var old = mem[date]; mem[date] = r; saveLast(r);
       if (my !== seq || st.date !== date) return;
       if (st.choose || st.items.some(function (x) { return x.uploading; })) return;
       if (old && JSON.stringify(old.items) === JSON.stringify(r.items) && old.route === r.route) return;
@@ -78,6 +87,7 @@
       $('dayZone').textContent = r.weekend ? '주말 휴무' : (r.route || r.zone + ' · 동선 확정 전(17시)');
       $('msg').textContent = !r.ledger ? '장부에 이 달 시트가 없어요.' : (r.items.length ? '' : '이날 수거 예약이 없어요.');
       render();
+      setTimeout(prefetchCustPhotos, 800);   // 2026-12-21 목록 최신화 요청이 먼저 가게 조금 뒤에
   }
 
   function sorted() {
@@ -105,6 +115,7 @@
       var cls = it.state === '완료' ? ' done' : (it.state === '못함' ? ' fail' : '');
       var rows = '';
       if (it.ready) rows += '<div class="dv-row ready"><span>고객</span>✓ 준비완료 ' + esc(String(it.ready).slice(6)) + '</div>';
+      if (it.cph && it.rid) rows += '<div class="dv-row cph"><span>고객 사진</span><button type="button" class="dv-cph" data-cph="1">📷 ' + it.cph + '장 보기</button></div>';   // 2026-12-18 누를 때만 받음
       if (it.photos || it.uploading) rows += '<div class="dv-row photo"><span>수거 사진</span>' + (it.uploading ? esc(it.uploading) : '📷 ' + it.photos + '장 올림') + '</div>';
       if (it.amount) rows += '<div class="dv-row"><span>수거양</span>' + esc(it.amount) + '</div>';
       if (it.place) rows += '<div class="dv-row"><span>놓을 곳</span>' + esc(it.place) + '</div>';
@@ -160,7 +171,7 @@
   }
 
   function mark(it, state, photoPending) {
-    var prev = it.state; it.state = state; st.choose = ''; render();
+    var prev = it.state; it.state = state; st.choose = ''; render(); saveLast(mem[st.date]);
     post({ action: 'driverMark', key: st.key, date: st.date, id: it.id, name: it.name, state: state, photoPending: !!photoPending }).then(function (r) {
       if (!r.ok) { it.state = prev; render(); alert('저장하지 못했어요. 다시 눌러 주세요.'); }
     }).catch(function () { it.state = prev; render(); alert('인터넷 연결을 확인하고 다시 눌러 주세요.'); });
@@ -212,6 +223,55 @@
     pump();
   });
 
+  /* 고객 사진 보기 — 2026-12-18: 신청 때 사진 + [준비 완료] 때 놓아둔 사진. 목록 속도에 영향 없게 누를 때만 받고, 받은 건 이 화면에서만 기억 */
+  var cphMem = {};
+  function showCustPhotos(it) {
+    var ov = document.createElement('div');
+    ov.className = 'dv-ov';
+    ov.innerHTML = '<div class="dv-ov-box"><div class="dv-ov-top"><b>' + esc(it.name) + ' 고객 사진</b><button type="button" class="dv-ov-x" aria-label="닫기">✕ 닫기</button></div><div class="dv-ov-body"><p class="dv-sub">사진 불러오는 중…</p></div></div>';
+    document.body.appendChild(ov);
+    var close = function () { if (ov.parentNode) ov.parentNode.removeChild(ov); };
+    ov.addEventListener('click', function (e) { if (e.target === ov || e.target.closest('.dv-ov-x')) close(); });
+    var body = ov.querySelector('.dv-ov-body');
+    var paint = function (r) {
+      var img = function (d) { return '<img alt="" src="data:image/jpeg;base64,' + d + '">'; };
+      var h = '';
+      if (r.ready && r.ready.length) h += '<h3>준비 완료 때 놓아둔 모습</h3>' + r.ready.map(img).join('');
+      if (r.apply && r.apply.length) h += '<h3>신청할 때 올린 사진</h3>' + r.apply.map(img).join('');
+      body.innerHTML = h || '<p class="dv-sub">볼 수 있는 사진이 없어요.</p>';
+    };
+    var c = cphMem[it.rid];
+    if (c && c.n === it.cph && c.r) return paint(c.r);
+    getCustPhotos(it).then(function (r) {
+      if (!r || !r.ok) { body.innerHTML = '<p class="dv-sub">사진을 못 불러왔어요. 잠시 뒤 다시 눌러 주세요.</p>'; return; }
+      paint(r);
+    }).catch(function () { body.innerHTML = '<p class="dv-sub">인터넷 연결을 확인하고 다시 눌러 주세요.</p>'; });
+  }
+  /* 2026-12-21 사진 보기 속도(대표 요청): 받는 중인 요청은 같이 씀(누르면 새로 안 보내고 이어받음) */
+  function getCustPhotos(it) {
+    var c = cphMem[it.rid];
+    if (c && c.n === it.cph) return c.p;
+    var p = post({ action: 'driverCustPhotos', key: st.key, id: it.rid });
+    var m = cphMem[it.rid] = { n: it.cph, p: p, r: null };
+    p.then(function (r) { if (r && r.ok) m.r = r; else if (cphMem[it.rid] === m) delete cphMem[it.rid]; })
+      .catch(function () { if (cphMem[it.rid] === m) delete cphMem[it.rid]; });
+    return p;
+  }
+  /* 목록이 뜨면 고객 사진을 뒤에서 미리 받아 둠(두 건씩) → 누르면 바로 보임. 사진은 이 화면 메모리에만 */
+  var cphQ = [], cphRun = 0;
+  function prefetchCustPhotos() {
+    cphQ = sorted().filter(function (it) { return it.cph && it.rid && !it.cancelled && it.state !== '완료'; });
+    pumpCph();
+  }
+  function pumpCph() {
+    while (cphRun < 2 && cphQ.length) {
+      var it = cphQ.shift(), c = cphMem[it.rid];
+      if (c && c.n === it.cph) continue;
+      cphRun++;
+      getCustPhotos(it).catch(function () {}).then(function () { cphRun--; pumpCph(); });
+    }
+  }
+
   $('list').addEventListener('click', function (e) {
     var li = e.target.closest('.dv-item'); if (!li) return;
     var id = li.getAttribute('data-id');
@@ -223,6 +283,7 @@
       if (w === '0') { mark(it, '완료'); return; }
       st.pending = { id: id, done: true }; fileIn.click(); return;   // 카메라는 누른 순간에 열어야 함(아이폰)
     }
+    if (e.target.closest('button[data-cph]')) { showCustPhotos(it); return; }
     if (e.target.closest('button[data-addphoto]')) { st.pending = { id: id, done: false }; fileIn.click(); return; }
     var b = e.target.closest('button[data-act]'); if (!b) return;
     var act = b.getAttribute('data-act');
@@ -240,7 +301,7 @@
   $('btnPrev').addEventListener('click', function () { fetchList(addDays(st.date, -1)); });
   $('btnNext').addEventListener('click', function () { fetchList(addDays(st.date, 1)); });
   $('btnRefresh').addEventListener('click', function () { fetchList(st.date, true); });   // 새로고침은 서버 캐시 없이 최신
-  $('btnLogout').addEventListener('click', function () { save(KEY_STORE, ''); st.key = ''; showKey(''); });
+  $('btnLogout').addEventListener('click', function () { save(KEY_STORE, ''); save(LAST_STORE, ''); st.key = ''; showKey(''); });
   $('btnKey').addEventListener('click', function () {
     var k = $('keyInput').value.replace(/\s+/g, '').toUpperCase();
     if (k.length < 6) { $('keyErr').textContent = '코드를 확인해 주세요.'; return; }

@@ -160,6 +160,8 @@ function doPost(e) {
     if (body.action === 'photoPre') return json_(photoPre_(body));   // 사진 미리 올리기
     if (body.action === 'track') return json_(track_(body));
     if (body.action === 'ready') return json_(ready_(body));   // 2026-11-16 당일 알림톡 [준비 완료] 버튼   // 방문 단계 기록 (개인정보 없음)
+    if (body.action === 'readyPhoto') return json_(readyPhoto_(body));   // 2026-12-18 준비 완료 때 놓아둔 사진(선택)
+    if (body.action === 'driverCustPhotos') return json_(driverCustPhotos_(body));   // 2026-12-18 기사님: 고객 사진 보기
     if (body.action === 'driverList') return json_(driverList_(body));   // 기사님 화면 (코드는 본문으로만)
     if (body.action === 'driverMark') return json_(driverMark_(body));
     if (body.action === 'driverPhoto') return json_(driverPhoto_(body));   // 2026-11-16 기사님 수거 사진

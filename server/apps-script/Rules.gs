@@ -15,7 +15,7 @@
 
   // ---------------------------------------------------------------- 설정 (운영 담당자 확인 후 조정)
   var CONFIG = {
-    version: '2026-12-18',
+    version: '2026-12-23',
     minLeadDays: 0,          // 2026-11-15 대표 결정: 당일 예약 받음
     sameDayCutoffHour: 17,   // 당일 예약은 오후 5시(한국 시간) 전까지 — 보통 5시쯤 전체 예약 마감
     dailyCap: 22,            // 하루 최대 예약 수(20~22개). 차면 자동 마감. 급한 고객·양 많은 고객은 직원이 따로 추가
@@ -55,6 +55,22 @@
   // 동(법정동) 단위 예외: key = 시도|시군구|법정동  (예: 경계 지역). 비어 있으면 구 단위 규칙만 적용
   var EXCEPTIONS = {};
 
+  // 2026-12-22 대표 결정: 김포 외곽 읍·면은 수거 지역에서 뺌 → 신청 페이지 예약 막고 카톡 문의로 안내 (고촌읍·시내 동은 그대로)
+  // key = 시도|시군구, 값 = 받지 않는 읍·면 이름
+  var OUTSKIRTS = { '경기|김포시': ['통진읍', '양촌읍', '대곶면', '월곶면', '하성면'] };
+
+  /** 주소가 받지 않는 읍·면(외곽)인지: 카카오 결과의 bname1(읍·면)·bname 또는 주소 글자에서 찾음 */
+  function outskirtOf(key, addr, outskirts) {
+    var list = (outskirts || OUTSKIRTS)[key];
+    if (!list || !addr) return '';
+    var names = [String(addr.bname1 || '').trim(), String(addr.bname || '').trim()];
+    var text = ' ' + [addr.roadAddress, addr.jibunAddress].join(' ').replace(/\s+/g, ' ') + ' ';
+    for (var i = 0; i < list.length; i++) {
+      if (names.indexOf(list[i]) >= 0 || text.indexOf(' ' + list[i] + ' ') >= 0) return list[i];
+    }
+    return '';
+  }
+
   function normSido(s) {
     s = String(s || '').trim();
     if (/^서울/.test(s)) return '서울';
@@ -75,6 +91,7 @@
     var key = sido + '|' + sigungu;
     var hit = exceptions[key + '|' + bname] || zones[key];
     if (!hit) return { ok: false, zone: null, parity: null, key: key, reason: 'outside' };
+    if (!exceptions[key + '|' + bname] && outskirtOf(key, addr)) return { ok: false, zone: null, parity: null, key: key, reason: 'outside' };
     if (hit.status !== 'ok') return { ok: false, zone: hit.zone, parity: PARITY[hit.zone] || null, key: key, reason: 'check' };
     return { ok: true, zone: hit.zone, parity: PARITY[hit.zone], key: key, reason: 'ok' };
   }
@@ -273,7 +290,7 @@
   }
 
   return {
-    CONFIG: CONFIG, PARITY: PARITY, ZONES: ZONES, EXCEPTIONS: EXCEPTIONS,
+    CONFIG: CONFIG, PARITY: PARITY, ZONES: ZONES, EXCEPTIONS: EXCEPTIONS, OUTSKIRTS: OUTSKIRTS,
     BANKS: BANKS, AMOUNTS: AMOUNTS, AMOUNT_OTHER: AMOUNT_OTHER, PLACES: PLACES, ENTRANCE: ENTRANCE, PHOTO_MODES: PHOTO_MODES, PHOTO_MAX: PHOTO_MAX,
     classifyAddress: classifyAddress, checkDate: checkDate, calendar: calendar, closureFor: closureFor,
     validateApplication: validateApplication, reservationId: reservationId, shortId: shortId,

@@ -156,7 +156,7 @@
     new daum.Postcode({
       oncomplete: function (d) {
         $('postLayer').hidden = true;
-        pickAddress({ sido: d.sido, sigungu: d.sigungu, bname: d.bname, zonecode: d.zonecode,
+        pickAddress({ sido: d.sido, sigungu: d.sigungu, bname: d.bname, bname1: d.bname1, zonecode: d.zonecode,
           roadAddress: d.roadAddress || d.autoRoadAddress, jibunAddress: d.jibunAddress || d.autoJibunAddress, buildingName: d.buildingName });
       },
       width: '100%', height: '100%'

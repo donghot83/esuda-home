@@ -1,0 +1,16 @@
+name: 홈페이지 자동 검사 (문구 규칙·FAQ 일치·누락 페이지)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 홈페이지 검사
+        run: python3 tools/check_site.py
+      - name: 신청·예약 서버 테스트
+        run: node --test tests/*.test.js

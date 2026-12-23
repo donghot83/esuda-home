@@ -66,3 +66,12 @@ button{font:inherit;cursor:pointer}
 .dv-pick .cam{background:var(--green);border-color:var(--green);color:#fff}
 .dv-pick .x{height:36px;border:0;background:none;color:var(--sub);font-weight:500}
 .dv-addphoto{margin-top:8px;width:100%;height:40px;border-radius:10px;border:1.5px dashed #9fb7c9;background:#fff;color:#0b4ea2;font-weight:700;font-size:14px}
+/* 2026-12-18 고객 사진 보기 */
+.dv-cph{border:1.5px solid #9fd08a;background:#eef7ea;color:#1f7d3a;font-weight:700;font-size:14px;border-radius:8px;padding:5px 10px}
+.dv-ov{position:fixed;inset:0;z-index:2000;background:rgba(15,23,42,.6);display:flex;align-items:flex-end;justify-content:center}
+.dv-ov-box{background:#fff;width:100%;max-width:560px;max-height:92vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column}
+.dv-ov-top{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #e5e7eb}
+.dv-ov-x{border:0;background:#f1f5f9;border-radius:8px;padding:8px 12px;font-size:15px;font-weight:700}
+.dv-ov-body{overflow-y:auto;padding:8px 14px calc(16px + env(safe-area-inset-bottom))}
+.dv-ov-body h3{font-size:15px;margin:12px 0 6px}
+.dv-ov-body img{display:block;width:100%;border-radius:10px;margin-bottom:8px}

@@ -50,8 +50,33 @@ function driverStatus_(date) {
 
 /* 2026-11-17 속도: 만든 목록을 서버 캐시에 보관 → 저장본을 바로 주고(cached:true), 화면이 뒤에서 fresh 로 다시 받아 최신화.
  * 완료·사진·준비완료·장부 추가·동선 확정 때 그날 것을 지우고, [새로고침]은 항상 새로 만든다(fresh). */
-var DRIVER_CACHE_SEC = 1800; // 2026-11-17: 장부 파일 열기가 0.3~4초라 저장본을 먼저 주고, 화면이 뒤에서 fresh 로 최신화
-function driverCacheClear_(date) { try { var d = fmtDate_(date); CacheService.getScriptCache().removeAll(['drv_' + d, 'wgh_' + d]); } catch (e) {} }   // 계량 화면 목록(wgh_)도 같이
+var DRIVER_CACHE_SEC = 1800; // 2026-11-17: 장부 파일 열기가 0.3~4초라 저장본을 먼저 주고, 화면이 뒤에서 fresh 로 최신화 (2026-12-21부터 목록 저장은 SCREEN_CACHE_SEC)
+/* 2026-12-21 속도(대표 요청): 지울 때 직전 저장본은 'old_' 로 남겨 둠 → 다음 열기는 그걸 바로 보여 주고(cached:true) 화면이 뒤에서 최신으로 바꿈.
+ * 전에는 완료·사진·준비완료 때마다 지워져서, 일하는 중에 열면 매번 4초 넘게 새로 만들었음. */
+function driverCacheClear_(date) {
+  try {
+    var d = fmtDate_(date), cache = CacheService.getScriptCache();
+    ['drv_' + d, 'wgh_' + d].forEach(function (k) { var v = cache.get(k); if (v) cache.put('old_' + k, v, SCREEN_CACHE_SEC); });
+    cache.removeAll(['drv_' + d, 'wgh_' + d]);   // 계량 화면 목록(wgh_)도 같이
+  } catch (e) {}
+}
+/** 저장본(새것, 없으면 직전 것) 꺼내기 — 직전 것이면 화면이 바로 뒤에서 최신으로 다시 받음 */
+function screenCacheGet_(cache, k) {
+  var hit = cache.get(k) || cache.get('old_' + k);
+  if (!hit) return null;
+  try { var o = JSON.parse(hit); o.cached = true; return o; } catch (e) { return null; }
+}
+/** 2026-12-21: 완료·못함·수거 사진은 저장본을 지우지 않고 그 한 줄만 고쳐 둠 (일하는 중에 열어도 바로 뜨게) */
+function driverCachePatch_(date, id, fn) {
+  try {
+    var cache = CacheService.getScriptCache(), k = 'drv_' + fmtDate_(date), hit = cache.get(k);
+    if (!hit) return;
+    var o = JSON.parse(hit), it = (o.items || []).filter(function (x) { return x.id === id; })[0];
+    if (!it) { driverCacheClear_(date); return; }
+    fn(it);
+    cache.put(k, JSON.stringify(o), SCREEN_CACHE_SEC);
+  } catch (e) { driverCacheClear_(date); }
+}
 
 /** {action:'driverList', key, date?, fresh?} → 그날 수거 목록 */
 function driverList_(b) {
@@ -60,12 +85,9 @@ function driverList_(b) {
   var date = R.parseYmd(String(b.date || '')) ? String(b.date) : driverDefaultDate_(now);
   var cache = null;
   try { cache = CacheService.getScriptCache(); } catch (e) {}
-  if (cache && !b.fresh) {
-    var hit = cache.get('drv_' + date);
-    if (hit) { try { var o = JSON.parse(hit); o.cached = true; return o; } catch (e) {} }
-  }
+  if (cache && !b.fresh) { var o = screenCacheGet_(cache, 'drv_' + date); if (o) return o; }
   var out = driverListBuild_(date, R);
-  if (cache) { try { var js = JSON.stringify(out); if (js.length < 95000) cache.put('drv_' + date, js, DRIVER_CACHE_SEC); } catch (e) {} }
+  if (cache) { try { var js = JSON.stringify(out); if (js.length < 95000) cache.put('drv_' + date, js, SCREEN_CACHE_SEC); } catch (e) {} }
   return out;
 }
 
@@ -75,7 +97,7 @@ function driverListBuild_(date, R) {
   var book = bookData_(), byRid = {};
   for (var j = 1; j < book.data.length; j++) byRid[String(book.data[j][book.col('예약번호')])] = book.data[j];
   var g = function (row, h) { var i = book.col(h); return i >= 0 ? String(row[i] == null ? '' : row[i]) : ''; };
-  var st = driverStatus_(date), pc = pickPhotoCounts_(date);
+  var st = driverStatus_(date), pc = pickPhotoCounts_(date), rpc = readyPhotoIdsByRid_(date), cphIds = {};   // 2026-12-18 고객 준비 사진
   if (sh) {
     var tz = lss.getSpreadsheetTimeZone() || 'GMT', v = sh.getDataRange().getValues(), LC = ledgerCols_(sh, v);
     for (var i = 1; i < v.length; i++) {
@@ -99,6 +121,9 @@ function driverListBuild_(date, R) {
         it.amount = g(br, '수거양');
         it.request = g(br, '요청사항');
         it.photo = g(br, '사진방식');
+        var aIds = applyPhotoIds_(g(br, '사진')), rIds = rpc[rid] || [];
+        it.cph = aIds.length + rIds.length;   // 2026-12-18 고객 사진(신청 때+준비 완료 때) 장수, 사진은 누를 때 받음
+        if (it.cph) cphIds[rid] = { ready: rIds.slice(0, READYPHOTO_MAX), apply: aIds.slice(0, 3) };   // 2026-12-21 사진 받을 때 시트를 다시 안 읽게
         var rv = br[book.col('준비완료')];   // 2026-11-17: 시트가 'MM-dd HH:mm' 글자를 날짜로 바꿔 저장해서 다시 글자로
         it.src = g(br, '출처') || it.src;   // 2026-11-18 카톡·직원 예약도 예약 시트에 있음
         it.ready = rv && typeof rv.getTime === 'function' ? Utilities.formatDate(rv, 'Asia/Seoul', 'MM-dd HH:mm') : g(br, '준비완료');
@@ -109,6 +134,7 @@ function driverListBuild_(date, R) {
       items.push(it);
     }
   }
+  cphIdsSave_(cphIds);
   var wd = new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10))).getUTCDay();
   var rd = PropertiesService.getScriptProperties().getProperty('ROUTE_DONE_' + date) || '';
   // 지도용 좌표 (좌표 탭에 저장된 것 재사용) + 확정 전이면 동선 미리보기 순서
@@ -135,7 +161,7 @@ function driverMark_(b) {
   var photoWait = state === '완료' && !!b.photoPending;
   sheet_(SHEET_DRIVER, DRIVER_LOG_HEADERS)  // 한 줄 추가라 잠금 없이 (신청을 막지 않게)
     .appendRow([date, id, String(b.name || '').slice(0, 40), state || '되돌림', Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'), photoWait ? 'Y' : '']);
-  driverCacheClear_(date);
+  driverCachePatch_(date, id, function (it) { it.state = state || '되돌림'; });   // 기록과 같은 값(빌드 때도 마지막 기록 그대로)
   // 픽업 완료 알림톡 (신청페이지 예약만, 같은 예약은 한 번만)
   // 2026-11-17: 사진을 뒤에서 올리는 중이면 지금 안 보냄 → 사진 다 올라가면 화면이 driverPickedNotify, 안 오면 5분 동기화가 대신 보냄
   if (state === '완료' && !photoWait && /^ESD-\d{6}-[A-Z0-9]{4}$/.test(id)) { try { alimPicked_(id); } catch (e) { logError_('알림톡(픽업 완료)', e); } }
@@ -244,7 +270,7 @@ function driverPhoto_(b) {
   var tag = rid || (name.replace(/[^0-9A-Za-z가-힣]/g, '').slice(0, 20) || '카톡');
   var file = photoFolder_().createFile(Utilities.newBlob(Utilities.base64Decode(data), 'image/jpeg', '수거_' + date + '_' + tag + '_' + (n + 1) + '.jpg'));
   sheet_(SHEET_PICKPHOTO, PICKPHOTO_HEADERS).appendRow([date, id, name, file.getId(), Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss')]);
-  driverCacheClear_(date);
+  driverCachePatch_(date, id, function (it) { it.photos = Math.max(it.photos || 0, n + 1); });
   if (rid) { try { pickPhotoCode_(rid, true); } catch (e) { logError_('수거사진 코드', e); } }
   return { ok: true, count: n + 1 };
 }

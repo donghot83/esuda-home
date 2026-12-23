@@ -1,5 +1,7 @@
 # 서울 구별 검색용 페이지 생성: python3 tools/make_gu_pages.py
-import os,json,re
+import os,json,re,sys
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
+import site_facts as F
 PH=json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'real_photos.json'),encoding='utf-8'))
 R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASE='https://esuda.kr/'
@@ -42,15 +44,12 @@ for slug,ko,dongs,near in GU:
     title=f'{ko} 헌옷수거 · {ko} 헌옷 방문수거 | 이수다'
     desc=f'서울 {ko} 헌옷수거는 이수다. {", ".join(dongs[:4])} 등 {ko} 전 지역 문 앞 비대면 방문수거. 15kg 이상 매입, 15kg 미만 무료 수거. 카톡으로 간편 신청.'
     kw=', '.join([f'{ko} 헌옷수거',f'{ko} 헌옷방문수거',f'{ko} 헌옷매입',f'{short} 헌옷수거']+[f'{d} 헌옷수거' for d in dongs[:8]])
-    ld={"@context":"https://schema.org","@type":"LocalBusiness","name":"이수다","description":desc,"url":url,"image":BASE+"assets/og.png","areaServed":f"서울특별시 {ko}","sameAs":["https://pf.kakao.com/_DxoHVG"]}
+    ld=F.service_ld(url,f'서울특별시 {ko}','seoul',desc)
+    crumb=F.crumb_ld([('이수다',BASE),('서울 헌옷수거',BASE+'seoul/'),(f'{ko} 헌옷수거',url)])
     nearko='·'.join(NAME[n] for n in near)
     intro=f'{ko} {"·".join(dongs[:3])}부터 {dongs[-1]}까지, 아파트·빌라·주택 어디든 수거일에 문 앞에 두시면 됩니다. 이웃한 {nearko}도 같은 방식으로 수거합니다.'
-    faqs=[(f'{ko} {dongs[0]}·{dongs[1]}도 수거하나요?',f'네. {", ".join(dongs[:6])} 등 {ko} 전 지역을 수거합니다. 카톡으로 주소만 남겨주세요.'),
-          (f'{ko} 수거일은 언제인가요?',f'{ko}는 지역별 수거일 저녁 9시~새벽 4시 사이에 비대면으로 가져가요. 희망 날짜를 알려 주시면 가까운 수거일로 잡아 드려요.'),
-          ('15kg이 안 되어도 수거하나요?','네. 15kg 미만도 무료로 수거해요. 양이 적어도 편하게 신청하세요.'),
-          ('헌옷 매입 가격은 얼마인가요?','매입 가격은 수출 시세에 따라 달라져요. 카카오채널로 문의하시면 현재 기준을 바로 안내해 드려요.'),
-          ('입금은 언제 되나요?','센터에서 고객별로 따로 계량하고, 약 3일 안에 계량 사진과 함께 계좌로 입금해 드려요.')]
-    faqld={"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":q,"acceptedAnswer":{"@type":"Answer","text":a}} for q,a in faqs]}
+    faqs=F.area_faqs(ko,F.HOURS['seoul'],[(f'{ko} {dongs[0]}·{dongs[1]}도 수거하나요?',f'네. {", ".join(dongs[:6])} 등 {ko} 전 지역을 수거합니다. 카톡으로 주소만 남겨주세요.')])
+    faqld=F.faq_ld(faqs)
     caps=PH.get(_k)
     photoh=('' if not caps else f'''
  <section class="realsec">
@@ -61,7 +60,7 @@ for slug,ko,dongs,near in GU:
    <div class="real">'''+''.join(f'<figure><img src="../../assets/img/real/{_k}-{i+1}.webp" alt="{ko} 헌옷수거 실제 사진 - {c}" loading="lazy"><figcaption>{c}</figcaption></figure>' for i,c in enumerate(caps))+'''</div>
   </div>
  </section>''')
-    faqh=''.join(f'<details><summary>{q}</summary><p>{a}</p></details>' for q,a in faqs)
+    faqh=F.faq_html(faqs)
     chips=''.join(f'<li>{d}</li>' for d in dongs)
     nearh=''.join(f'<a href="../{n}/">{NAME[n]} 헌옷수거</a>' for n in near)
     html=f'''<!doctype html>
@@ -83,6 +82,7 @@ for slug,ko,dongs,near in GU:
 <meta name="theme-color" content="#ffffff">
 <script type="application/ld+json">{json.dumps(ld,ensure_ascii=False)}</script>
 <script type="application/ld+json">{json.dumps(faqld,ensure_ascii=False)}</script>
+<script type="application/ld+json">{json.dumps(crumb,ensure_ascii=False)}</script>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="../../assets/style.css?v=11">
@@ -138,7 +138,7 @@ section[style] .step{{background:#fff}}
    <div class="steps">
     <div class="step"><span class="n">STEP 1</span><img src="../../assets/img/step-apply.webp" alt="" width="400" height="400"><h3>카톡 신청</h3><p>주소와 대략적인 양을 남겨주세요.</p></div>
     <div class="step"><span class="n">STEP 2</span><img src="../../assets/img/step-schedule.webp" alt="" width="400" height="400"><h3>일정 조율</h3><p>가까운 {ko} 수거일로 잡아 드려요.</p></div>
-    <div class="step"><span class="n">STEP 3</span><img src="../../assets/img/step-pickup.webp" alt="" width="400" height="400"><h3>비대면 수거</h3><p>문 앞에 두시면 저녁~새벽 사이 가져가요.</p></div>
+    <div class="step"><span class="n">STEP 3</span><img src="../../assets/img/step-pickup.webp" alt="" width="400" height="400"><h3>비대면 수거</h3><p>평일 밤, 문 앞이나 공동현관 안쪽에서 가져가요.</p></div>
     <div class="step"><span class="n">STEP 4</span><img src="../../assets/img/step-weigh.webp" alt="" width="400" height="400"><h3>계량 · 입금</h3><p>센터에서 계량 후 약 3일 안에 입금해요.</p></div>
    </div>
   </div>
@@ -174,6 +174,7 @@ section[style] .step{{background:#fff}}
  </div>
 </footer>
 <div class="fixed">{btn("gu-"+slug+"-fixed","카톡 간편 신청하기")}</div>
+<script src="../../assets/track.js?v=1" defer></script>
 </body>
 </html>
 '''
@@ -186,10 +187,7 @@ for slug,ko,_,_ in GU:
 if '.dong li a' not in s:
     s=s.replace('</style>','.dong li a{display:block}\n.dong li:has(a):hover{border-color:var(--green);color:var(--green)}\n</style>',1)
 open(sp,'w',encoding='utf-8').write(s)
-# sitemap
-urls=['','gimpo/','ilsan/','seoul/']+[f'seoul/{g[0]}/' for g in GU]
-sm='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+''.join(f'  <url><loc>{BASE}{u}</loc><lastmod>2026-11-12</lastmod></url>\n' for u in urls)+'</urlset>\n'
-open(f'{R}/sitemap.xml','w').write(sm)
+# sitemap·rss·llms.txt는 tools/build_meta.py 가 만든다 (build_all.py)
 print(len(GU),'pages')
 
 # 지역 페이지를 다시 만들면 실제 사례 카드(tools/cases)도 다시 넣는다
