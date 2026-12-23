@@ -111,6 +111,33 @@ test('2026-11-16 당일 안내: 오늘 수거할 확정 예약에만 보냄(취�
   assert.deepStrictEqual(JSON.parse(JSON.stringify(e.ctx.sendSameDayNotices())), { sent: 0, skipped: 1, failed: 0 }); // 이미 보냄
 });
 
+test('2026-12-17 당일 안내 v2: TPL_SAMEDAY2 있으면 지역별 방문 시간 변수(경기 7시~2시, 서울 9시~4시)', () => {
+  const e = createEnv({ now: '2026-11-17T08:30:00Z', ledger: { '11월 매입금액': [HEAD] }, props: Object.assign({}, READY, { TPL_SAMEDAY: 'KA01TPSAME', TPL_SAMEDAY2: 'KA01TPSAME2' }) });
+  const e0 = createEnv({ now: '2026-11-15T03:00:00Z', ledger: { '11월 매입금액': [HEAD] }, props: {} });
+  const a = e0.post(sub({ date: '2026-11-17', name: '서울고객', address: { sido: '서울', sigungu: '강남구', bname: '역삼동', roadAddress: '서울 강남구 가상로 1', zonecode: '00000' } }));
+  const b = e0.post(sub({ date: '2026-11-17', name: '김포고객', phone: '010-2222-3333', address: { sido: '경기', sigungu: '김포시', bname: '장기동', roadAddress: '경기 김포시 가상로 2', zonecode: '00000' } }));
+  assert.ok(a.ok && b.ok);
+  e.ctx.bookData_(); e.sheet('예약').rows.splice(0, e.sheet('예약').rows.length, ...e0.sheet('예약').rows);
+  assert.strictEqual(e.ctx.sendSameDayNotices().sent, 2);
+  const vs = e.fetches.map(f => f.body.messages[0].kakaoOptions);
+  assert.ok(vs.every(k => k.templateId === 'KA01TPSAME2'));
+  const times = vs.map(k => k.variables['#{방문시간}']).sort();
+  assert.deepStrictEqual(times, ['오늘 저녁 7시 ~ 새벽 2시 (순서대로 방문)', '오늘 저녁 9시 ~ 새벽 4시 (순서대로 방문)']);
+  assert.strictEqual(e.ctx.sendSameDayNotices().sent, 0); // 같은 날 두 번 안 보냄
+});
+
+test('2026-12-18 예약 완료 v3: TPL_BOOKED2 있으면 #{수거시간} 지역별(서울 9시~다음 날 4시, 경기 7시~다음 날 2시)', () => {
+  const e = env(Object.assign({}, READY, { TPL_BOOKED2: 'KA01TPBOOK2' }));
+  assert.ok(e.post(sub({ date: '2026-11-18' })).ok);
+  assert.ok(e.post(sub({ date: '2026-11-17', phone: '010-2222-3333', address: { sido: '경기', sigungu: '김포시', bname: '장기동', roadAddress: '경기 김포시 가상로 2', zonecode: '00000' } })).ok);
+  const ks = e.fetches.map(f => f.body.messages[0].kakaoOptions);
+  assert.ok(ks.every(k => k.templateId === 'KA01TPBOOK2'));
+  assert.deepStrictEqual(ks.map(k => k.variables['#{수거시간}']), ['저녁 9시 ~ 다음 날 새벽 4시', '저녁 7시 ~ 다음 날 새벽 2시']);
+  const e2 = env(READY); e2.post(sub());
+  assert.strictEqual(e2.fetches[0].body.messages[0].kakaoOptions.templateId, 'KA01TPBOOK');   // 새 템플릿 없으면 예전 그대로
+  assert.strictEqual(e2.fetches[0].body.messages[0].kakaoOptions.variables['#{수거시간}'], undefined);
+});
+
 test('2026-11-16 준비 완료 버튼: 예약번호로 준비완료 시각 기록, 다시 눌러도 그대로, 이상한 번호·없는 번호는 거절, 개인정보 안 돌려줌', () => {
   const e = env({});
   const a = e.post(sub());

@@ -7,7 +7,7 @@
  *                  기사님이 사진을 찍고 완료하면 TPL_PICKED_PHOTO([수거 사진 보기] 버튼, 변수 #{사진코드}) 로
  *   ③ 입금 예정  : 이체 파일을 만들 때 (makeTransferFile) — 2026-11-16 대표 결정: 예정 안내 후 송금
  *   ④ 무상수거   : 이체 파일 만들 때 15kg 미만으로 무상수거 표시되는 예약
- *   ⑤ 당일 안내  : 매일 오후 5시 30분 그날 수거할 신청페이지 예약에게 (서울 저녁 9시~새벽 4시·일산·김포 저녁 7시~새벽 2시 방문, [준비 완료]·[채팅 문의] 버튼)
+ *   ⑤ 당일 안내  : 매일 오후 5시 30분 그날 수거할 신청페이지 예약에게 (2026-12-18~ 일산·김포 저녁 7시~새벽 2시, 서울 저녁 9시~새벽 4시 — sameDayVisitTime_, [준비 완료]·[채팅 문의] 버튼)
  *
  * 켜는 방법 (전부 스크립트 속성 — 비밀값은 대표님이 Apps Script '프로젝트 설정 → 스크립트 속성'에 직접 넣음, 저장소·로그에 남기지 않음)
  *   SOLAPI_KEY, SOLAPI_SECRET : 솔라피 콘솔 → API Key 관리
@@ -23,6 +23,8 @@ var SHEET_ALIM = '알림톡기록';
 var ALIM_KINDS = { booked: { prop: 'TPL_BOOKED', label: '예약 완료' }, picked: { prop: 'TPL_PICKED', label: '픽업 완료' },
   paid: { prop: 'TPL_PAID', label: '입금 예정' }, free: { prop: 'TPL_FREE', label: '무상수거' },
   sameday: { prop: 'TPL_SAMEDAY', label: '당일 안내' },
+  // 2026-12-17 대표 리뉴얼: 지역별 방문 시간(#{방문시간}) 넣은 당일 안내 — 승인되면 스크립트 속성 TPL_SAMEDAY2 에 ID, 없으면 예전 TPL_SAMEDAY
+  sameday2: { prop: 'TPL_SAMEDAY2', label: '당일 안내', opt: true },
   pickedPhoto: { prop: 'TPL_PICKED_PHOTO', label: '픽업 완료(사진)', opt: true },
   paidPhoto: { prop: 'TPL_PAID_PHOTO', label: '입금 예정(사진)', opt: true }, // 2026-11-17 [계량 사진 보기] 버튼·로스 차감 줄
   // 2026-11-17 대표 문구: ③ 유상 매입 / ② 15kg 미만 무상(계근 사진) / ① 무상 희망(사진 없음)
@@ -36,6 +38,9 @@ var ALIM_KINDS = { booked: { prop: 'TPL_BOOKED', label: '예약 완료' }, picke
   freeUnderExcl: { prop: 'TPL_FREE_UNDER_EXCL', label: '무상수거(15kg 미만·무상제외)', opt: true },
   // 2026-12-03 대표 요청: 날짜를 옮긴 고객에게 예약 완료를 다시(같은 템플릿, 여러 번 가능) / 입금 실패 안내([채팅 문의] 버튼)
   rebook: { prop: 'TPL_BOOKED', label: '예약 완료(다시)', opt: true },
+  // 2026-12-18 대표: 수거 시간 지역별(#{수거시간}) 넣은 예약 완료 — 승인되면 TPL_BOOKED2, 없으면 예전 TPL_BOOKED
+  booked2: { prop: 'TPL_BOOKED2', label: '예약 완료', opt: true },
+  rebook2: { prop: 'TPL_BOOKED2', label: '예약 완료(다시)', opt: true },
   payFail: { prop: 'TPL_PAYFAIL', label: '입금 실패', opt: true } };
 var SETTLE_KINDS_ = ['paid', 'paidPhoto', 'settle', 'settleBase', 'settleExcl', 'settleBoth'];
 var FREE_KINDS_ = ['free', 'freeUnder', 'freeUnderExcl', 'freeWish']; // 2026-11-16 [수거 사진 보기] 버튼 있는 픽업 완료
@@ -82,7 +87,7 @@ function sendAlimtalk_(kind, rid, phone, vars) {
   if (!/^01\d{8,9}$/.test(to)) return { ok: false, skipped: 'no_phone' };
   // 2026-11-23: 당일 안내는 '그날' 보낸 것만 중복으로 봄 — 날짜를 바꾼 예약은 바뀐 날에도 다시 나감
   // 2026-12-03: 예약 완료(다시)는 직원이 메뉴로 직접 보내는 것이라 중복 검사 없음
-  if (kind !== 'rebook' && (kind === 'sameday' ? alimSentOn_(kind, rid, rules_().todayKST(new Date())) : alimSent_(kind, rid))) return { ok: true, skipped: 'already' };
+  if (kind !== 'rebook' && kind !== 'rebook2' && (kind === 'sameday' || kind === 'sameday2' ? alimSentOn_(kind, rid, rules_().todayKST(new Date())) : alimSent_(kind, rid))) return { ok: true, skipped: 'already' };
   var msg = { to: to, kakaoOptions: { pfId: c.pfId, templateId: tpl, variables: vars, disableSms: !c.from } };
   if (c.from) msg.from = String(c.from).replace(/[^0-9]/g, '');
   try {
@@ -117,10 +122,16 @@ function sendAlimtalk_(kind, rid, phone, vars) {
 
 /** ① 예약 완료 */
 function alimBooked_(c, rid) {
-  return sendAlimtalk_('booked', rid, c.phone, {
-    '#{이름}': c.name, '#{예약번호}': shortRid_(rid), '#{수거일}': R_dateLabel_(c.date),
-    '#{주소}': (String(c.roadAddress || c.jibunAddress || '') + ' ' + String(c.addressDetail || '')).trim()
-  });
+  var vars = { '#{이름}': c.name, '#{예약번호}': shortRid_(rid), '#{수거일}': R_dateLabel_(c.date),
+    '#{주소}': (String(c.roadAddress || c.jibunAddress || '') + ' ' + String(c.addressDetail || '')).trim() };
+  return sendAlimtalk_(bookedKind_('booked', vars, c.sido, c.sigungu), rid, c.phone, vars);
+}
+
+/** 예약 완료(다시 포함) — 새 템플릿(TPL_BOOKED2)이 있으면 #{수거시간} 넣고 그 종류로. 반환: 보낼 kind */
+function bookedKind_(kind, vars, sido, sigungu) {
+  if (!alimConf_().tpl('booked2')) return kind;
+  vars['#{수거시간}'] = visitWindow_(sido, sigungu).replace(' ~ ', ' ~ 다음 날 ');
+  return kind === 'rebook' ? 'rebook2' : 'booked2';
 }
 
 /** 예약 시트에서 예약번호 한 줄 → {get(h)} | null */
@@ -209,6 +220,10 @@ var ALIM_TEXTS_ = (function () {
   var SETT = '\n\n매입금액은 신청하신 계좌로 입금될 예정입니다.\n센터에서 무게를 잰 사진은 아래 [계량 사진 보기]에서 확인하실 수 있어요.\n\n이수다를 이용해 주셔서 감사합니다.' + ASK;
   var WISH = HI +'고객님의 의류가 무상수거 완료되었습니다.\n\n보내주신 소중한 옷들은 새로운 쓰임을 찾을 수 있도록 잘 활용하겠습니다. 💚\n\n이수다를 이용해 주셔서 감사합니다.';
   return {
+    // 2026-12-19 매입 정산 v8 (곧 입금) — 미리보기용 사본
+    KA01TP2612170544092092ICb5XA6VO9: { c: HI + '고객님의 의류 매입 정산이 곧 완료될 예정입니다.\n\n' + '✔ 정산 중량 : #{정산중량}kg\n✔ 매입 단가 : #{매입단가}원/kg\n✔ 총 매입금액 : #{매입금액}원' + '\n\n매입금액은 신청하신 계좌로 곧 입금될 예정이에요 💰\n센터에서 무게를 잰 사진은 아래 [계량 사진 보기]에서 확인하실 수 있어요 📷\n\n이수다를 이용해 주셔서 감사합니다 💚\n궁금한 점은 이 채팅방에 바로 메시지를 남겨 주세요 😊', b: [PH('계량 사진 보기')] },   // v8 기본
+    KA01TP261217054430379OIn17GtKT2x: { c: HI + '고객님의 의류 매입 정산이 곧 완료될 예정입니다.\n\n' + '✔ 정산 중량 : #{정산중량}kg\n✔ 매입 단가 : #{매입단가}원/kg\n✔ 로스(폐기물) 차감 : #{로스}kg (#{로스금액}원)\n✔ 총 매입금액 : #{매입금액}원' + '\n\n매입금액은 신청하신 계좌로 곧 입금될 예정이에요 💰\n센터에서 무게를 잰 사진은 아래 [계량 사진 보기]에서 확인하실 수 있어요 📷\n\n이수다를 이용해 주셔서 감사합니다 💚\n궁금한 점은 이 채팅방에 바로 메시지를 남겨 주세요 😊', b: [PH('계량 사진 보기')] },   // v8 로스
+    KA01TP261217054452596vVH9CVZY1tk: { c: HI + '고객님의 의류 매입 정산이 곧 완료될 예정입니다.\n\n' + '✔ 수거 중량 : #{수거중량}kg\n✔ 무상제외 : #{무상제외}kg\n✔ 로스(폐기물) 차감 : #{로스}kg (#{로스금액}원)\n✔ 정산 중량 : #{정산중량}kg\n✔ 매입 단가 : #{매입단가}원/kg\n✔ 총 매입금액 : #{매입금액}원\n\n무상제외(박스·이불 등)는 매입 무게에서만 빼고, 금액을 따로 차감하지 않아요.' + '\n\n매입금액은 신청하신 계좌로 곧 입금될 예정이에요 💰\n센터에서 무게를 잰 사진은 아래 [계량 사진 보기]에서 확인하실 수 있어요 📷\n\n이수다를 이용해 주셔서 감사합니다 💚\n궁금한 점은 이 채팅방에 바로 메시지를 남겨 주세요 😊', b: [PH('계량 사진 보기')] },   // v8 무상제외·로스
     KA01TP261118031356707w2I7x2NMJTb: { c: SETTLE + ASK, b: [PH('계량 사진 보기')] },                             // 매입 정산 v6
     KA01TP261117075748184zBAwnfhofVB: { c: SETTLE + '\n다음에도 또 이용해 주세요! 💚', b: [PH('계량 사진 보기'), CHAT] },   // 매입 정산 v4
     KA01TP261118060032973K3LTDQL140P: { c: SET0 + '✔ 정산 중량 : #{정산중량}kg\n✔ 매입 단가 : #{매입단가}원/kg\n✔ 총 매입금액 : #{매입금액}원' + SETT, b: [PH('계량 사진 보기')] },   // 매입 정산 v7 기본
@@ -257,14 +272,22 @@ function sendSameDayNotices() {
     var row = b.data[i], g = function (h) { var k = b.col(h); return k >= 0 ? String(row[k] == null ? '' : row[k]) : ''; };
     if (g('확정상태') !== '확정' || fmtDate_(row[b.col('수거일')]) !== today) continue;
     var rid = g('예약번호');
-    var r = sendAlimtalk_('sameday', rid, g('연락처'), {
-      '#{이름}': g('이름'), '#{예약번호}': shortRid_(rid),
-      '#{주소}': ((g('도로명주소') || g('지번주소')) + ' ' + g('상세주소')).trim()
-    });
+    var vars = { '#{이름}': g('이름'), '#{예약번호}': shortRid_(rid),
+      '#{주소}': ((g('도로명주소') || g('지번주소')) + ' ' + g('상세주소')).trim() };
+    var kind = 'sameday';
+    if (alimConf_().tpl('sameday2')) { kind = 'sameday2'; vars['#{방문시간}'] = sameDayVisitTime_(g('시도'), g('시군구')); }
+    var r = sendAlimtalk_(kind, rid, g('연락처'), vars);
     if (r.ok && !r.skipped) out.sent++; else if (r.ok || r.skipped) out.skipped++; else out.failed++;
   }
   return out;
 }
+
+/** 당일 안내 방문 시간 — 2026-12-18 대표: 일산·김포(경기) 저녁 7시~새벽 2시, 그 외(서울) 저녁 9시~새벽 4시 */
+function visitWindow_(sido, sigungu) {
+  var gg = /경기/.test(String(sido || '')) || /김포|고양|일산|덕양/.test(String(sigungu || ''));
+  return gg ? '저녁 7시 ~ 새벽 2시' : '저녁 9시 ~ 새벽 4시';
+}
+function sameDayVisitTime_(sido, sigungu) { return '오늘 ' + visitWindow_(sido, sigungu) + ' (순서대로 방문)'; }
 
 /** 당일 안내 트리거 설치 (한 번만 실행) — 매일 오후 5시 30분쯤 */
 function setupSameDay() {
