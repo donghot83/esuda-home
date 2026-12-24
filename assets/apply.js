@@ -138,6 +138,12 @@
 
   chips('place', R.PLACES, function (t) { $('placeDetailWrap').hidden = t !== '직접 입력'; });
   chips('entrance', R.ENTRANCE, function (t) { $('entranceCodeWrap').hidden = t !== '공동현관 비밀번호'; });
+  // 2026-12-24 대표 OK: 신청 기록에서 대부분 고른 답은 미리 골라 둠(다르면 한 번 눌러 바꿈). 공동현관은 반반이라 미리 고르지 않음
+  [['amount', R.AMOUNTS[1]], ['photoMode', R.PHOTO_MODES[2]], ['place', R.PLACES[0]]].forEach(function (d) {
+    var box = document.querySelector('[data-group="' + d[0] + '"]');
+    var i = { amount: R.AMOUNTS, photoMode: R.PHOTO_MODES, place: R.PLACES }[d[0]].indexOf(d[1]);
+    var b = box && box.querySelectorAll('.ap-chip')[i]; if (b) b.click();
+  });
   R.BANKS.forEach(function (b) { var o = document.createElement('option'); o.value = b; o.textContent = b; $('bank').appendChild(o); });
 
   // 휴대폰 번호 자동 하이픈
