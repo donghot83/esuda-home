@@ -324,6 +324,7 @@ function screenWarmKeys_(now, R) {
 }
 function warmScreens() {
   var R = rules_(), now = new Date(), cache = CacheService.getScriptCache();
+  try { if (typeof dailyReportWatch_ === 'function') dailyReportWatch_(now); } catch (e) { logError_('점검 메일 지킴이', e); }   // 2026-12-25
   var keys = screenWarmKeys_(now, R);
   if (!keys.length) return [];
   var have = cache.getAll(keys), keep = {}, made = [];
