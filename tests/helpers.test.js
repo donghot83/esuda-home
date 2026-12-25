@@ -230,3 +230,27 @@ test('2026-11-24 새 시트 이름 안내: 26년 파일을 같이 쓰는 27년�
   env.props.LEDGER_ID_2027 = 'OTHER';
   assert.strictEqual(env.ctx.ledgerNewSheetName_('2027-02-01'), '2월 매입금액');
 });
+
+test('2026-12-25 점검 메일 누락 막기: 현황판이 실패해도 메일은 가고, 보낸 날을 기억함', () => {
+  const env = createEnv({ now: NOW, ledger: ledger(), notify: 'boss@example.com' });
+  env.ctx.refreshDashboard = () => { throw new Error('스프레드시트 서비스가 타임아웃되었습니다.'); };
+  env.ctx.dailyReport();
+  const m = env.mails[env.mails.length - 1];
+  assert.match(m.subject, /^\[이수다 매일 점검\] 11\/15\(일\) ⚠️ 확인 필요 1건/);
+  assert.match(m.body, /점검이 중간에 멈췄어요\(스프레드시트 서비스가 타임아웃/);
+  assert.ok(!env.ctx.dailyReportWatch_(new Date('2026-11-15T11:00:00Z')), '보낸 날은 지킴이가 또 보내지 않음');
+});
+
+test('2026-12-25 점검 메일 지킴이: 19시 전엔 조용, 19시 넘어 오늘 메일이 없으면 짧은 메일 한 번만', () => {
+  const env = createEnv({ now: NOW, ledger: ledger(), notify: 'boss@example.com' });
+  env.post(sub({ date: '2026-11-16', phone: '010-1111-2222', account: '1234567890' }));
+  const n0 = env.mails.length;
+  assert.strictEqual(env.ctx.dailyReportWatch_(new Date('2026-11-15T09:30:00Z')), false); // 18:30
+  assert.strictEqual(env.ctx.dailyReportWatch_(new Date('2026-11-15T10:05:00Z')), true);  // 19:05
+  assert.strictEqual(env.ctx.dailyReportWatch_(new Date('2026-11-15T10:10:00Z')), false); // 두 번째는 안 보냄
+  assert.strictEqual(env.mails.length, n0 + 1);
+  const m = env.mails[env.mails.length - 1];
+  assert.match(m.subject, /11\/15\(일\) ⚠️ 18시 점검이 끝나지 못했어요/);
+  assert.match(m.body, /내일 11\/16\(월\) 신청페이지 예약: 1건/);
+  assert.ok(!/01011112222|010-1111-2222|1234567890/.test(m.body));
+});

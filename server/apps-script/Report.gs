@@ -171,10 +171,25 @@ function refreshDashboard() {
 /** 시각 칸 → 'YYYY-MM-DD' (2026-11-18: 시트가 '2026-11-18 16:40:01' 글자를 날짜로 바꿔 저장해서 String().slice 로는 오늘 집계가 0 이 됨) */
 function ymd10_(v) { return v instanceof Date || (v && typeof v.getTime === 'function') ? Utilities.formatDate(v, 'Asia/Seoul', 'yyyy-MM-dd') : String(v || '').slice(0, 10); }
 
+/* 2026-12-25 점검 메일 누락 막기: 12/18·21·24 dailyReport 가 6분 한도에 끊겨 메일이 아예 안 옴(장부 읽기가 가끔 아주 느림).
+ *  - 점검·현황판이 실패해도 메일은 보냄, 덜 중요한 칸은 4분이 넘으면 건너뜀
+ *  - 메일을 보낸 날을 DAILY_REPORT_SENT 에 적고, 5분 트리거 warmScreens 가 19시가 지나도 안 보냈으면 짧은 '점검 실패' 메일을 한 번 보냄 */
+var DAILY_SENT_KEY = 'DAILY_REPORT_SENT', DAILY_FAIL_KEY = 'DAILY_REPORT_FAIL_SENT', DAILY_BUDGET_MS = 4 * 60 * 1000, DAILY_WATCH_HOUR = 19;
+
+function dailyFallbackChk_(e) {
+  var R = rules_(), today = R.todayKST(new Date());
+  return { issues: ['점검이 중간에 멈췄어요(' + String((e && e.message) || e).slice(0, 60) + ') — 예약 서버 시트 "현황" 탭을 한 번 봐 주세요'], ok: [], pending: [],
+    today: today, todayNew: 0, kakaoNew: 0, photos: 0, counts: {}, tomorrow: { date: R.addDays(today, 1), page: 0, total: 0, byArea: {} } };
+}
+
 function dailyReport() {
+  var t0 = Date.now();
+  var late = function () { return Date.now() - t0 > DAILY_BUDGET_MS; };
+  var sec = function (label, fn) { if (late()) return '■ ' + label + ': 시간이 오래 걸려 이번엔 생략'; try { return fn(); } catch (e) { return '■ ' + label + ': 집계 실패'; } };
   try { tidyPrePhotos_(); } catch (e) { logError_('사진 정리', e); }
-  var chk = refreshDashboard();
-  var to = PropertiesService.getScriptProperties().getProperty('NOTIFY_EMAILS');
+  var chk;
+  try { chk = refreshDashboard(); } catch (e) { logError_('매일 점검', e); chk = dailyFallbackChk_(e); }
+  var P = PropertiesService.getScriptProperties(), to = P.getProperty('NOTIFY_EMAILS');
   if (!to) return;
   var t = chk.tomorrow, R = rules_();
   var subject = '[이수다 매일 점검] ' + dayLabel_(chk.today) + ' ' + (chk.issues.length ? '⚠️ 확인 필요 ' + chk.issues.length + '건' : '✅ 이상 없음');
@@ -188,16 +203,16 @@ function dailyReport() {
     '■ 정상 확인',
     chk.ok.map(function (s) { return '✅ ' + s; }).join('\n'),
     '',
-    (function () { var y = R.addDays(chk.today, -1), s = driverSummary_(y); return '■ 어제 ' + dayLabel_(y) + ' 기사님 체크: 완료 ' + s.done + '건' + (s.fail ? ', 못함 ' + s.fail + '건' : '') + ' / 장부 ' + (chk.counts[y] || 0) + '건'; })(),
-    (function () { var a = alimStatus_(); return '■ 알림톡: ' + (a.on ? '켜짐' : '꺼짐') + (a.missing.length ? ' (준비 남음: ' + a.missing.join(', ') + ')' : ''); })(),
-    (function () {
+    sec('어제 기사님 체크', function () { var y = R.addDays(chk.today, -1), s = driverSummary_(y); return '■ 어제 ' + dayLabel_(y) + ' 기사님 체크: 완료 ' + s.done + '건' + (s.fail ? ', 못함 ' + s.fail + '건' : '') + ' / 장부 ' + (chk.counts[y] || 0) + '건'; }),
+    sec('알림톡', function () { var a = alimStatus_(); return '■ 알림톡: ' + (a.on ? '켜짐' : '꺼짐') + (a.missing.length ? ' (준비 남음: ' + a.missing.join(', ') + ')' : ''); }),
+    sec('오늘 처리한 취소', function () {
       var sh = ss_().getSheetByName(SHEET_CANCEL_LOG); if (!sh) return '■ 오늘 처리한 취소: 없음';
       var t = sh.getDataRange().getValues().slice(1).filter(function (r) { return ymd10_(r[0]) === chk.today; })
         .map(function (r) { return dayLabel_(fmtDate_(r[1])) + ' ' + r[2] + '번 ' + r[3]; });
       return '■ 오늘 처리한 취소: ' + (t.length ? t.length + '건 — ' + t.join(', ') : '없음');
-    })(),
-    (function () { try { return visitSummary_(chk.today).text; } catch (e) { return '■ 신청 화면 방문: 집계 실패'; } })(),
-    (function () { try { return visitWeek_(chk.today); } catch (e) { return '■ 최근 7일 신청 화면: 집계 실패'; } })(),
+    }),
+    sec('신청 화면 방문', function () { return visitSummary_(chk.today).text; }),
+    sec('최근 7일 신청 화면', function () { return visitWeek_(chk.today); }),
     '■ 오늘 들어온 신청: ' + chk.todayNew + '건 (사진 올린 신청 ' + chk.photos + '건)' + (chk.kakaoNew ? ' + 카톡 예약 연락처 등록 ' + chk.kakaoNew + '건' : ''),
     '■ 내일 ' + dayLabel_(t.date) + ' 수거: 전체 ' + t.total + '건 (신청페이지 ' + t.page + '건' + (areas ? ': ' + areas : '') + ')',
     '■ 앞으로 7일 (장부 포함): ' + next7.join(' / '),
@@ -205,7 +220,36 @@ function dailyReport() {
     '자세한 표는 예약 서버 시트 "현황" 탭에서 볼 수 있어요. 연락처·계좌는 이 메일에 넣지 않아요.'
   ].join('\n');
   MailApp.sendEmail({ to: to, subject: subject, body: body });
+  try { P.setProperty(DAILY_SENT_KEY, chk.today); } catch (e) {}
   return { issues: chk.issues.length };
+}
+
+/** 점검 메일 지킴이 (warmScreens 5분 트리거에서 호출): 19시가 지났는데 오늘 점검 메일이 안 나갔으면 짧은 메일 한 번. 장부는 안 읽음(가볍게). */
+function dailyReportWatch_(now) {
+  var R = rules_(); now = now || new Date();
+  if (R.hourKST(now) < DAILY_WATCH_HOUR) return false;
+  var P = PropertiesService.getScriptProperties(), today = R.todayKST(now), to = P.getProperty('NOTIFY_EMAILS');
+  if (!to || P.getProperty(DAILY_SENT_KEY) === today || P.getProperty(DAILY_FAIL_KEY) === today) return false;
+  P.setProperty(DAILY_FAIL_KEY, today);
+  var next = R.addDays(today, 1), n = 0, made = 0;
+  try {
+    var b = bookData_(), cSt = b.col('확정상태'), cDate = b.col('수거일'), cAt = b.col('신청시각');
+    for (var j = 1; j < b.data.length; j++) {
+      var r = b.data[j];
+      if (String(r[cSt]) === '확정' && fmtDate_(r[cDate]) === next) n++;
+      if (cAt >= 0 && ymd10_(r[cAt]) === today) made++;
+    }
+  } catch (e) { n = -1; }
+  MailApp.sendEmail({ to: to, subject: '[이수다 매일 점검] ' + dayLabel_(today) + ' ⚠️ 18시 점검이 끝나지 못했어요', body: [
+    '18시 점검이 시간 한도(6분)에 걸려 끝나지 못해서, 간단한 숫자만 먼저 보내 드려요.',
+    '신청 받기·장부 반영·알림톡은 따로 돌아가서 이 메일과 상관없이 계속 움직여요.',
+    '',
+    n < 0 ? '■ 예약 시트를 읽지 못했어요' : '■ 내일 ' + dayLabel_(next) + ' 신청페이지 예약: ' + n + '건 (카톡·직원 입력은 장부 확인)',
+    n < 0 ? '' : '■ 오늘 들어온 신청: ' + made + '건',
+    '',
+    '자세한 표는 예약 서버 시트 "현황" 탭(10분마다 갱신)에서 볼 수 있어요.'
+  ].join('\n') });
+  return true;
 }
 
 /**
