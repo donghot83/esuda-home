@@ -36,10 +36,11 @@ function transferUnitPrice_() {
 
 /** 예약 시트 머리글에 추가 열이 없으면 끝에 붙인다. 반환: 머리글 배열 */
 function ensureTransferHeaders_(sh) {
-  var data = sh.getDataRange().getValues(), hdr = data[0];
+  var hdr = (memoValues_(sh)[0] || []).slice(), added = false;
   TRANSFER_EXTRA_HEADERS.forEach(function (h) {
-    if (hdr.indexOf(h) < 0) { sh.getRange(1, hdr.length + 1).setValue(h); hdr.push(h); }
+    if (hdr.indexOf(h) < 0) { sh.getRange(1, hdr.length + 1).setValue(h); hdr.push(h); added = true; }
   });
+  if (added) memoDrop_('B:' + sh.getName());
   return hdr;
 }
 
@@ -49,7 +50,7 @@ function ledgerRowFor_(lss, dateStr, rid) {
   if (!lss) return null;
   var sh = ledgerMonthSheet_(lss, dateStr);
   if (!sh) return null;
-  var v = sh.getDataRange().getValues(), LC = ledgerCols_(sh, v);
+  var v = memoValues_(sh, 'L:' + ledgerIdFor_(dateStr) + ':' + sh.getName()), LC = ledgerCols_(sh, v);   // 2026-12-28 같은 달 시트는 실행 중 한 번만 읽음
   for (var i = 1; i < v.length; i++) {
     if (String(v[i][LC.memo - 1] || '').indexOf(rid) >= 0) {
       return { weight: v[i][LC.weight - 1], excl: LC.excl ? v[i][LC.excl - 1] : '', loss: v[i][LC.loss - 1], amount: v[i][LC.amount - 1], row: i + 1, memo: String(v[i][LC.memo - 1] || '') };
@@ -75,14 +76,15 @@ function digitsOnly_(s) { return String(s || '').replace(/[^0-9]/g, ''); }
  * 다건이체 파일 만들기. 반환 {count, total, free, skipped:[{예약번호, 이유}], url}
  * opts.dryRun = true 면 파일·표시 없이 목록만 계산(시험용)
  */
-function makeTransferFile(opts) {
+function makeTransferFile(opts) { return memoRun_(function () { return makeTransferFile_(opts); }); }   // 2026-12-28 속도
+function makeTransferFile_(opts) {
   opts = opts || {};
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) return { error: 'busy' };
   try {
     var sh = sheet_(SHEET_BOOK, BOOK_HEADERS);
     var hdr = ensureTransferHeaders_(sh);
-    var data = sh.getDataRange().getValues();
+    var data = memoValues_(sh);
     var col = function (h) { return hdr.indexOf(h); };
     var lid = PropertiesService.getScriptProperties().getProperty('LEDGER_ID');
     if (!lid) return { error: 'no_ledger' };
@@ -143,9 +145,9 @@ function makeTransferFile(opts) {
       res.url = out.getUrl();
     }
     marks.forEach(function (m) {
-      sh.getRange(m.row, col('지급상태') + 1).setValue(m.state);
+      sh.getRange(m.row, col('지급상태') + 1).setValue(m.state); memoSet_('B:' + sh.getName(), m.row, col('지급상태') + 1, m.state);
       if (noAlim_(m.lr)) { try { alimLog_('settle', m.rid, '', '안 보냄 (장부 메모 알림X)'); } catch (e) {} return; }   // 2026-11-19 특이 고객: 이체는 하고 알림톡만 안 보냄
-      if (m.state === '이체파일생성') sh.getRange(m.row, col('이체파일') + 1).setValue(fileName);
+      if (m.state === '이체파일생성') { sh.getRange(m.row, col('이체파일') + 1).setValue(fileName); memoSet_('B:' + sh.getName(), m.row, col('이체파일') + 1, fileName); }
       if (/^무상수거/.test(m.state)) { try { alimSettled_(m.rid, m.lr, 0, /고객 희망/.test(m.state) ? 'wish' : ''); } catch (e) { logError_('알림톡(무상수거)', e); } }
       // 2026-11-16 대표 결정: 입금 '예정' 안내를 이체 파일 만들 때 먼저 보내고, 송금은 그 뒤에
       if (m.state === '이체파일생성' && m.amount > 0) { try { alimSettled_(m.rid, m.lr, m.amount); } catch (e) { logError_('알림톡(입금 예정)', e); } }
@@ -177,7 +179,8 @@ function markTransferPaid(fileName) {
  * 파일·표시·발송 없이 '정산미리보기' 탭에 그대로 보여 줌. 확인 후 「신한 다건이체 파일 만들기」를 누르면 그때 실제로 나감.
  */
 var PREVIEW_HEADERS = ['수거일', '예약번호', '이름', '처리', '금액', '알림톡', '받는번호', '문구', '버튼'];
-function settlePreview_(dates) {
+function settlePreview_(dates) { return memoRun_(function () { return settlePreview0_(dates); }); }   // 2026-12-28 속도
+function settlePreview0_(dates) {
   var r = makeTransferFile({ dryRun: true, dates: dates });
   if (r.error) return r;
   var conf = alimConf_(), tc = {}, rows = [];

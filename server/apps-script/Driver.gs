@@ -242,15 +242,16 @@ function pickPhotoCounts_(date) {
 }
 /** 예약 시트 '수거사진코드' — 없으면 만든다(create). 반환 코드 | '' */
 function pickPhotoCode_(rid, create) {
-  var sh = sheet_(SHEET_BOOK, BOOK_HEADERS), hdr = ensureBookHeaders_(sh, ['수거사진코드']);
-  var v = sh.getDataRange().getValues(), cId = hdr.indexOf('예약번호'), cC = hdr.indexOf('수거사진코드');
+  var sh = sheet_(SHEET_BOOK, BOOK_HEADERS), v = memoValues_(sh), hdr = v[0] || [];
+  if (hdr.indexOf('수거사진코드') < 0) { hdr = ensureBookHeaders_(sh, ['수거사진코드']); memoDrop_('B:' + SHEET_BOOK); v = memoValues_(sh); }   // 2026-12-28 머리글 있으면 다시 안 읽음
+  var cId = hdr.indexOf('예약번호'), cC = hdr.indexOf('수거사진코드');
   for (var i = 1; i < v.length; i++) {
     if (String(v[i][cId]) !== rid) continue;
     var code = String(v[i][cC] || '');
     if (!code && create) {
       var a = 'abcdefghjkmnpqrstuvwxyz23456789';
       for (var k = 0; k < 12; k++) code += a.charAt(Math.floor(Math.random() * a.length));
-      sh.getRange(i + 1, cC + 1).setValue(code);
+      sh.getRange(i + 1, cC + 1).setValue(code); memoSet_('B:' + SHEET_BOOK, i + 1, cC + 1, code);
     }
     return code;
   }

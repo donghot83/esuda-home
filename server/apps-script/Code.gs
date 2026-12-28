@@ -30,6 +30,30 @@ function json_(obj) {
 
 function ss_() { return SpreadsheetApp.getActiveSpreadsheet(); }
 
+/* 2026-12-28 속도(정산 미리보기·이체 파일): 한 번 실행하는 동안 같은 시트를 여러 번 통째로 읽지 않게 기억해 둠.
+ * 정산 두 메뉴 안에서만 켜짐(memoRun_) — 그 밖에서는 예전처럼 매번 새로 읽음. 실행이 끝나면 버림(저장 안 함). */
+var READ_MEMO_ = null;
+function memoRun_(fn) {
+  if (READ_MEMO_) return fn();
+  READ_MEMO_ = {};
+  try { return fn(); } finally { READ_MEMO_ = null; }
+}
+/** 시트 전체 값 — 켜져 있으면 처음 한 번만 읽음. 돌려준 배열은 고치지 말 것(memoSet_ 로만) */
+function memoValues_(sh, key) {
+  if (!READ_MEMO_) return sh.getDataRange().getValues();
+  key = key || 'B:' + sh.getName();
+  if (!READ_MEMO_[key]) READ_MEMO_[key] = sh.getDataRange().getValues();
+  return READ_MEMO_[key];
+}
+/** 시트에 한 칸 쓴 것을 기억본에도 반영 (row·col 은 1부터) */
+function memoSet_(key, row, col, v) {
+  var d = READ_MEMO_ && READ_MEMO_[key];
+  if (!d) return;
+  while (d.length < row) d.push([]);
+  d[row - 1][col - 1] = v;
+}
+function memoDrop_(key) { if (READ_MEMO_) delete READ_MEMO_[key]; }
+
 function sheet_(name, headers) {
   var ss = ss_();
   var sh = ss.getSheetByName(name);
