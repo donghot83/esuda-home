@@ -98,8 +98,10 @@
     return a;
   }
 
-  // 2026-12-31 대표 요청: 체험단(레뷰) 고객은 이름 옆에 '체험단' 표시. 고객이 요청사항에, 직원이 장부 메모에 '레뷰'·'체험'을 적으면 표시됨
-  function isRevu(it) { return /레뷰|체험/.test(String(it.request || '') + ' ' + String(it.memo || '')); }
+  // 2026-12-31 대표 요청: 체험단(레뷰) 고객은 이름 옆에 '체험단' 표시. 고객이 요청사항에, 직원이 장부 메모에 아래 단어를 적으면 표시됨
+  //   대표 결정: 넓게 잡아도 괜찮음 → 레뷰·리뷰·체험·추가혜택·블로거·블로그·revu (띄어쓰기 상관없음)
+  var REVU_RE = /레\s*뷰|리\s*뷰|체\s*험|추가\s*혜택|블\s*로\s*[거그]|revu/i;
+  function isRevu(it) { return REVU_RE.test(String(it.request || '') + ' ' + String(it.memo || '')); }
 
   function render() {
     var live = st.items.filter(function (x) { return !x.cancelled; });
