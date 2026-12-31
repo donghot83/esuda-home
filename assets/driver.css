@@ -28,6 +28,7 @@ button{font:inherit;cursor:pointer}
 .dv-no{flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#fff;font-size:13px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
 .dv-item.done .dv-no{background:var(--green)}
 .dv-name{font-size:17px;font-weight:800}
+.dv-revu{font-size:12px;font-weight:800;color:#fff;background:#ef6c00;border-radius:6px;padding:2px 7px;white-space:nowrap}
 .dv-area{font-size:13px;color:var(--sub);font-weight:600}
 .dv-src{margin-left:auto;font-size:11px;color:var(--sub);border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
 .dv-addr{font-size:16px;font-weight:600;margin:6px 0 4px}

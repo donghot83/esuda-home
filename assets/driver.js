@@ -98,6 +98,9 @@
     return a;
   }
 
+  // 2026-12-31 대표 요청: 체험단(레뷰) 고객은 이름 옆에 '체험단' 표시. 고객이 요청사항에, 직원이 장부 메모에 '레뷰'·'체험'을 적으면 표시됨
+  function isRevu(it) { return /레뷰|체험/.test(String(it.request || '') + ' ' + String(it.memo || '')); }
+
   function render() {
     var live = st.items.filter(function (x) { return !x.cancelled; });
     var cancels = st.items.filter(function (x) { return x.cancelled; });
@@ -125,7 +128,7 @@
       var tel = String(it.phone || '').replace(/[^0-9]/g, '');
       var map = 'https://map.naver.com/p/search/' + encodeURIComponent(it.map || (it.area + ' ' + it.addr));
       return '<li class="dv-item' + cls + '" data-id="' + esc(it.id) + '">' +
-        '<div class="dv-top"><span class="dv-no">' + esc(it.no || (it._i + 1)) + '</span><span class="dv-name">' + esc(it.name) + '</span><span class="dv-area">' + esc(it.area) + '</span><span class="dv-src">' + esc(it.src) + '</span></div>' +
+        '<div class="dv-top"><span class="dv-no">' + esc(it.no || (it._i + 1)) + '</span><span class="dv-name">' + esc(it.name) + '</span>' + (isRevu(it) ? '<span class="dv-revu">체험단</span>' : '') + '<span class="dv-area">' + esc(it.area) + '</span><span class="dv-src">' + esc(it.src) + '</span></div>' +
         '<div class="dv-addr">' + esc(it.road || it.addr) + '</div>' + rows +
         '<div class="dv-btns">' +
           (tel ? '<a href="tel:' + tel + '">📞 전화</a><a href="sms:' + tel + '">💬 문자</a>' : '<a aria-disabled="true" style="opacity:.35">📞 전화</a><a aria-disabled="true" style="opacity:.35">💬 문자</a>') +
