@@ -16,7 +16,7 @@ function dayLabel_(ymd) { return R_dateLabel_(ymd); }
 
 function bookData_() {
   var sh = sheet_(SHEET_BOOK, BOOK_HEADERS);
-  var data = sh.getDataRange().getValues(), hdr = data[0] || [];
+  var data = memoValues_(sh), hdr = data[0] || [];
   return { sh: sh, data: data, hdr: hdr, col: function (h) { return hdr.indexOf(h); } };
 }
 

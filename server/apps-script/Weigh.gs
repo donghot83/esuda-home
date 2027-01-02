@@ -84,7 +84,7 @@ function weighPhotos_(date, id, kind) {
   var sh = ss_().getSheetByName(SHEET_WEIGH_PHOTO);
   if (!sh) return [];
   var out = [];
-  sh.getDataRange().getValues().forEach(function (r, i) {
+  memoValues_(sh).forEach(function (r, i) {
     if (i && String(r[1]) === id && (!date || fmtDate_(r[0]) === date) && (!kind || String(r[3]) === kind)) out.push({ fileId: String(r[4]), kind: String(r[3]), row: i + 1 });
   });
   return out;

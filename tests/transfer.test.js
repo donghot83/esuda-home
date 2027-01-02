@@ -102,3 +102,28 @@ test("2026-11-16: 이체 금액 = (무게-로스)×250 - 로스×200, 장부가 
   const r = env.ctx.makeTransferFile();
   assert.strictEqual(r.count, 1); assert.strictEqual(r.total, 4550); assert.strictEqual(r.free, 1);
 });
+
+test('2026-12-28 속도: 정산 미리보기·이체 파일은 시트를 고객 수만큼 다시 읽지 않음 / 알림톡은 고객마다 한 번', () => {
+  const READY = { ALIMTALK_ON: '1', SOLAPI_KEY: 'TESTKEY', SOLAPI_SECRET: 'testsecret', SOLAPI_PFID: 'KA01PFTEST', SOLAPI_FROM: '01000000000',
+    TPL_BOOKED: 'KA01TPBOOK', TPL_PAID: 'KA01TPPAID', TPL_FREE: 'KA01TPFREE', ALIM_CC: '01099990000' };
+  const env = createEnv({ now: NOW, ledger: ledger(), props: READY });
+  const ids = [];
+  for (let k = 0; k < 12; k++) ids.push(env.post(sub('가상' + k, '신한은행', '01101234567' + (10 + k), { phone: '010-0000-00' + (10 + k) })).reservationId);
+  ids.forEach((id, k) => weigh(env, id, k < 3 ? 10 : 20 + k));   // 3명 무상(15kg 미만), 9명 이체
+  let reads = 0;
+  const wrap = s => { const o = s.getDataRange.bind(s); s.getDataRange = () => { reads++; return o(); }; };
+  Object.values(env.sheets).forEach(wrap); Object.values(env.ledger).forEach(wrap);
+  const p = env.ctx.settlePreview_([]);
+  assert.strictEqual(p.count, 9); assert.strictEqual(p.free, 3); assert.strictEqual(p.rows.length, 12);
+  assert.ok(reads <= 6, '미리보기 읽기 ' + reads + '번');
+  reads = 0; const before = env.fetches.length;
+  const r = env.ctx.makeTransferFile({});
+  assert.strictEqual(r.count, 9); assert.strictEqual(r.free, 3);
+  assert.ok(reads <= 6, '이체 파일 읽기 ' + reads + '번');
+  const sent = env.fetches.slice(before).map(f => f.body.messages[0].to);
+  assert.strictEqual(sent.filter(t => t !== '01099990000').length, 12);   // 고객 12명 한 번씩 (참관 번호 제외)
+  assert.strictEqual(new Set(sent.filter(t => t !== '01099990000')).size, 12);
+  // 다시 실행해도 아무것도 안 감 (기억본은 실행 끝나면 버림 → 새로 읽어 중복 검사)
+  const again = env.fetches.length; env.ctx.makeTransferFile({});
+  assert.strictEqual(env.fetches.length, again);
+});

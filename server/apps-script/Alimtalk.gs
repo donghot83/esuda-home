@@ -46,29 +46,36 @@ var SETTLE_KINDS_ = ['paid', 'paidPhoto', 'settle', 'settleBase', 'settleExcl', 
 var FREE_KINDS_ = ['free', 'freeUnder', 'freeUnderExcl', 'freeWish']; // 2026-11-16 [수거 사진 보기] 버튼 있는 픽업 완료
 
 function alimConf_() {
-  var p = PropertiesService.getScriptProperties();
-  return { on: p.getProperty('ALIMTALK_ON') === '1', key: p.getProperty('SOLAPI_KEY'), secret: p.getProperty('SOLAPI_SECRET'),
-    pfId: p.getProperty('SOLAPI_PFID'), from: p.getProperty('SOLAPI_FROM'), tpl: function (k) { return p.getProperty(ALIM_KINDS[k].prop) || ''; },
+  if (READ_MEMO_ && READ_MEMO_.alimConf) return READ_MEMO_.alimConf;   // 2026-12-28 정산 실행 중엔 한 번만 읽음
+  var p = PropertiesService.getScriptProperties(), tc = {};
+  var c = { on: p.getProperty('ALIMTALK_ON') === '1', key: p.getProperty('SOLAPI_KEY'), secret: p.getProperty('SOLAPI_SECRET'),
+    pfId: p.getProperty('SOLAPI_PFID'), from: p.getProperty('SOLAPI_FROM'), tpl: function (k) { var pr = ALIM_KINDS[k].prop; if (!(pr in tc)) tc[pr] = p.getProperty(pr) || ''; return tc[pr]; },
     cc: (function (v) { v = String(v || '').replace(/[^0-9]/g, ''); return /^01\d{8,9}$/.test(v) ? v : ''; })(p.getProperty('ALIM_CC')) };   // 2026-11-17 참관 번호(대표가 직접 넣음)
+  if (READ_MEMO_) READ_MEMO_.alimConf = c;
+  return c;
 }
 
 function alimSent_(kind, rid) {
   var sh = ss_().getSheetByName(SHEET_ALIM);
   if (!sh) return false;
-  return sh.getDataRange().getValues().some(function (r) { return String(r[1]) === ALIM_KINDS[kind].label && String(r[2]) === rid && /^성공/.test(String(r[4])); });
+  return memoValues_(sh).some(function (r) { return String(r[1]) === ALIM_KINDS[kind].label && String(r[2]) === rid && /^성공/.test(String(r[4])); });
 }
 
 function alimSentOn_(kind, rid, ymd) {
   var sh = ss_().getSheetByName(SHEET_ALIM);
   if (!sh) return false;
-  return sh.getDataRange().getValues().some(function (r) {
+  return memoValues_(sh).some(function (r) {
     var at = r[0] instanceof Date || (r[0] && typeof r[0].getTime === 'function') ? Utilities.formatDate(r[0], 'Asia/Seoul', 'yyyy-MM-dd') : String(r[0]).slice(0, 10);
     return at === ymd && String(r[1]) === ALIM_KINDS[kind].label && String(r[2]) === rid && /^성공/.test(String(r[4]));
   });
 }
 
 function alimLog_(kind, rid, to, result) {
-  try { sheet_(SHEET_ALIM, ['시각', '종류', '예약번호', '받는번호', '결과']).appendRow([Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'), ALIM_KINDS[kind].label, rid, '****' + String(to).slice(-4), String(result).slice(0, 200)]); } catch (e) {}
+  try {
+    var row = [Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd HH:mm:ss'), ALIM_KINDS[kind].label, rid, '****' + String(to).slice(-4), String(result).slice(0, 200)];
+    sheet_(SHEET_ALIM, ['시각', '종류', '예약번호', '받는번호', '결과']).appendRow(row);
+    var mk = 'B:' + SHEET_ALIM; if (READ_MEMO_ && READ_MEMO_[mk]) READ_MEMO_[mk].push(row);   // 2026-12-28 기억본에도 (같은 실행 안 중복 검사)
+  } catch (e) {}
 }
 
 function solapiAuth_(key, secret) {
@@ -176,7 +183,7 @@ function alimSettlePlan_(rid, lr, amount, why, noAcct) {   // noAcct: 카톡 예
   var c = alimConf_(), hasPhoto = typeof weighPhotos_ === 'function' && weighPhotos_(null, rid, '계량').length > 0, ph = r.get('연락처');
   var plan = function (kind, vars) { return { kind: kind, phone: ph, vars: vars }; };
   var ex = Math.round((+lr.excl || 0) * 100) / 100, lo = Math.round((+lr.loss || 0) * 100) / 100, gross = Math.round((+lr.weight || 0) * 100) / 100;
-  var logSh = ss_().getSheetByName(SHEET_ALIM), logV = logSh ? logSh.getDataRange().getValues() : [];
+  var logSh = ss_().getSheetByName(SHEET_ALIM), logV = logSh ? memoValues_(logSh) : [];
   var sent = function (ks) { var labs = ks.map(function (k) { return ALIM_KINDS[k].label; });
     return logV.some(function (x) { return String(x[2]) === rid && labs.indexOf(String(x[1])) >= 0 && /^성공/.test(String(x[4])); }); };
   if (amount > 0) {
