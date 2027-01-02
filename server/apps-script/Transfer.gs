@@ -52,7 +52,7 @@ function ledgerRowFor_(lss, dateStr, rid) {
   var v = sh.getDataRange().getValues(), LC = ledgerCols_(sh, v);
   for (var i = 1; i < v.length; i++) {
     if (String(v[i][LC.memo - 1] || '').indexOf(rid) >= 0) {
-      return { weight: v[i][LC.weight - 1], excl: LC.excl ? v[i][LC.excl - 1] : '', loss: v[i][LC.loss - 1], amount: v[i][LC.amount - 1], row: i + 1, memo: String(v[i][LC.memo - 1] || '') };
+      return { date: dateStr, weight: v[i][LC.weight - 1], excl: LC.excl ? v[i][LC.excl - 1] : '', loss: v[i][LC.loss - 1], amount: v[i][LC.amount - 1], row: i + 1, memo: String(v[i][LC.memo - 1] || '') };
     }
   }
   return null;
@@ -66,7 +66,7 @@ function payAmount_(lr, unit) {
   if (String(lr.amount || '').indexOf('무상') >= 0) return { ok: true, amount: 0, source: '장부' };
   var loss = +lr.loss || 0, net = w - (+lr.excl || 0) - loss;   // 2026-11-17 무상제외는 무게에서만 뺌
   if (net < 15) return { ok: true, amount: 0, source: '계산' };
-  return { ok: true, amount: Math.round(net * unit - loss * lossUnitPrice_()), source: '계산' };
+  return { ok: true, amount: Math.round(net * unit - loss * lossUnitPrice_(lr.date)), source: '계산' };
 }
 
 function digitsOnly_(s) { return String(s || '').replace(/[^0-9]/g, ''); }

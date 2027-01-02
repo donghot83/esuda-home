@@ -36,28 +36,59 @@ function colLetter_(n) { var s = ''; while (n > 0) { var m = (n - 1) % 26; s = S
 
 // 2026-11-16: 직원 줄과 같은 계산 — 최종 = 무게 - 무상제외 - 로스, 금액 = 최종×단가 - 로스×로스단가(최종 15kg 미만이면 '무상수거'), 로스금액 = 로스×로스단가
 // 2026-11-17: 무상제외(박스·이불 등)는 무게에서만 빼고 돈은 공제하지 않음
-function lossUnitPrice_() {
-  var v = PropertiesService.getScriptProperties().getProperty('TRANSFER_LOSS_PRICE');
+// 2027-01-02 대표 결정: 2027년 수거분부터 로스 차감 kg당 300원 (2026년 수거분은 200원 그대로).
+// 기준은 '수거일'. 날짜를 모르면 오늘(한국 시간)로 본다.
+var LOSS_PRICE_2027_FROM = '2027-01-01';
+function lossUnitPrice_(date) {
+  var d = date instanceof Date ? Utilities.formatDate(date, 'Asia/Seoul', 'yyyy-MM-dd') : String(date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) d = Utilities.formatDate(new Date(), 'Asia/Seoul', 'yyyy-MM-dd');
+  var P = PropertiesService.getScriptProperties();
+  if (d >= LOSS_PRICE_2027_FROM) { var v27 = P.getProperty('TRANSFER_LOSS_PRICE_2027'); return v27 ? +v27 : 300; }
+  var v = P.getProperty('TRANSFER_LOSS_PRICE');
   return v ? +v : 200;
+}
+/** 2027-01-02: 이미 만들어진 2027년 장부 줄의 표준 수식 중 로스 200원으로 들어간 것을 수거일 기준 단가(300원)로 다시 씀.
+ *  직원이 직접 넣은 숫자·다른 수식은 건드리지 않음. 반환: 고친 줄 수. Apps Script 편집기에서 한 번 실행. */
+function fixLossPrice2027() {
+  var lss = ledgerOpen_('2027-01-15'); if (!lss) return 0;
+  var n = 0, tz = lss.getSpreadsheetTimeZone() || 'GMT';
+  lss.getSheets().forEach(function (sh) {
+    if (!/^2\d년 \d+월 매입금액$/.test(sh.getName())) return;
+    var v = sh.getDataRange().getValues(); if (v.length < 2) return;
+    var LC = ledgerCols_(sh, v), f = sh.getRange(1, LC.final, v.length, 3).getFormulas();
+    for (var i = 1; i < v.length; i++) {
+      var d = cellYmd_(v[i][LEDGER_COL.date - 1], tz);
+      if (!d || d < LOSS_PRICE_2027_FROM) continue;
+      var lu = lossUnitPrice_(d), amt = String((f[i] || [])[1] || ''), la = String((f[i] || [])[2] || '');
+      var stale = /\)\*(\d+),"무상수거"\)\)$/.exec(amt), stale2 = /\*(\d+)\)$/.exec(la);
+      if (!stale || !stale2 || (+stale[1] === lu && +stale2[1] === lu)) continue;
+      sh.getRange(i + 1, LC.final, 1, 3).setFormulas(ledgerCalcFormulas_(i + 1, LC, d)); n++;
+    }
+  });
+  return n;
+}
+/** 장부 줄의 수거일(B칸) → 'yyyy-MM-dd' | '' */
+function ledgerRowDate_(sh, row) {
+  try { var tz = (sh.getParent && sh.getParent().getSpreadsheetTimeZone()) || 'GMT'; return cellYmd_(sh.getRange(row, LEDGER_COL.date).getValue(), tz); } catch (e) { return ''; }
 }
 function ledgerFinalFormula_(row, c) {
   var F = 'F' + row, L = colLetter_(c.loss) + row, X = c.excl ? colLetter_(c.excl) + row : '';
   return '=IF(' + F + '="","",' + F + (X ? '-N(' + X + ')' : '') + '-N(' + L + '))';
 }
-function ledgerCalcFormulas_(row, c) {
+function ledgerCalcFormulas_(row, c, date) {
   c = c || { excl: 0, loss: 7, final: 8 };
-  var u = transferUnitPrice_(), lu = lossUnitPrice_(), F = 'F' + row, L = colLetter_(c.loss) + row, H = colLetter_(c.final) + row;
+  var u = transferUnitPrice_(), lu = lossUnitPrice_(date), F = 'F' + row, L = colLetter_(c.loss) + row, H = colLetter_(c.final) + row;
   return [[ledgerFinalFormula_(row, c),
            '=IF(' + F + '="","",IF(' + H + '>=15,' + H + '*' + u + '-N(' + L + ')*' + lu + ',"무상수거"))',
            '=IF(N(' + L + ')=0,"",' + L + '*' + lu + ')']];
 }
-function setLedgerCalc_(sh, row) { var c = ledgerCols_(sh); sh.getRange(row, c.final, 1, 3).setFormulas(ledgerCalcFormulas_(row, c)); }
+function setLedgerCalc_(sh, row, date) { var c = ledgerCols_(sh); sh.getRange(row, c.final, 1, 3).setFormulas(ledgerCalcFormulas_(row, c, date || ledgerRowDate_(sh, row))); }
 /** 2026-11-18 대표 요청: 카톡·직원 줄도 계량 화면으로 무게를 넣으면 최종·금액·로스금액이 계산되게 — 세 칸이 모두 비어 있을 때만(직원 수식·숫자는 그대로). 반환 true = 채움 */
 function fillCalcIfEmpty_(sh, row) {
   var c = ledgerCols_(sh), rg = sh.getRange(row, c.final, 1, 3), v = rg.getValues()[0];
   var fm = rg.getFormulas ? rg.getFormulas()[0] : ['', '', ''];
   for (var i = 0; i < 3; i++) if (String(v[i] == null ? '' : v[i]) !== '' || String(fm[i] || '') !== '') return false;
-  rg.setFormulas(ledgerCalcFormulas_(row, c));
+  rg.setFormulas(ledgerCalcFormulas_(row, c, ledgerRowDate_(sh, row)));
   return true;
 }
 /** 무상제외 칸에 값을 넣을 때: 그 줄 최종 수식이 무상제외를 안 빼고 있으면 표준 수식으로 (손으로 만든 다른 수식은 그대로) */
@@ -195,7 +226,7 @@ function ledgerAppend_(c, rid) {
   sh.getRange(at, LEDGER_COL.area).setValue(ledgerArea_(c));
   sh.getRange(at, LEDGER_COL.addr).setValue(ledgerAddress_(c));
   sh.getRange(at, LC.memo).setValue(rid + ' 신청페이지 / ' + c.amount + (c.payNote ? ' / ' + c.payNote : '') + (c.memo ? ' / ' + c.memo : ''));
-  try { setLedgerCalc_(sh, at); } catch (e) { logError_('장부 수식', e); }
+  try { setLedgerCalc_(sh, at, c.date); } catch (e) { logError_('장부 수식', e); }
   driverCacheClear_(c.date);
   try { renumberLedgerDate_(sh, c.date, tz); } catch (e) {}
   bumpLedgerCount_(c.date, 1);

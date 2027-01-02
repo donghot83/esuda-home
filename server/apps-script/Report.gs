@@ -343,7 +343,7 @@ function moveReservation(input, newDateIn) {
     put(LEDGER_COL.name, get(LEDGER_COL.name)); put(LEDGER_COL.area, get(LEDGER_COL.area)); put(LEDGER_COL.addr, get(LEDGER_COL.addr));
     put(nc.excl, get(oc.excl)); put(nc.loss, get(oc.loss)); put(nc.phone, get(oc.phone));
     nsh.getRange(at, nc.memo).setValue(memo);
-    try { setLedgerCalc_(nsh, at); } catch (e) {}
+    try { setLedgerCalc_(nsh, at, nd); } catch (e) {}
     // 4) 예약 시트 수거일
     var msgs = [];
     if (rid) {
