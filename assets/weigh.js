@@ -10,7 +10,7 @@
   var API = isLocal ? '/api' : CFG.apiUrl;
   var $ = function (id) { return document.getElementById(id); };
   var KEY_STORE = 'esuda_weigh_key';
-  var st = { key: '', date: '', items: [], open: '', up: {}, seq: {}, busy: false, thumbs: {}, exclCol: false, unit: 250, lossUnit: 200 };
+  var st = { key: '', date: '', items: [], open: '', up: {}, seq: {}, busy: false, thumbs: {}, exclCol: false, unit: 250, lossUnit: 300 };
 
   function load(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
   function save(k, v) { try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch (e) {} }
@@ -32,7 +32,7 @@
   function show(r) {
     $('keyView').hidden = true; $('listView').hidden = false; $('btnRefresh').hidden = false;
     if (r.date !== st.date) { st.open = ''; st.thumbs = {}; }
-    st.date = r.date; st.items = r.items; st.exclCol = !!r.exclCol; st.unit = r.unit || 250; st.lossUnit = r.lossUnit || 200;
+    st.date = r.date; st.items = r.items; st.exclCol = !!r.exclCol; st.unit = r.unit || 250; st.lossUnit = r.lossUnit || 300;
     $('dayLabel').textContent = r.label;
     $('msg').textContent = !r.ledger ? '장부에 이 달 시트가 없어요.' : (r.items.length ? '' : '이날 수거가 없어요.');
     render();

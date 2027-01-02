@@ -295,7 +295,7 @@ function pickupPhoto_(b) {
       if (!isFree && rec && rec.lossDone && +rec.loss > 0) lossKg = +rec.loss;
       var exclKg = !isFree && rec && rec.lossDone && +rec.excl > 0 ? +rec.excl : '';
     }
-    return { ok: true, date: R_dateLabel_(bk.data[i][bk.col('수거일')]), photos: photos, weigh: weigh, loss: loss, lossKg: lossKg, exclKg: exclKg || '', lossUnit: lossUnitPrice_(), free: !!isFree };
+    return { ok: true, date: R_dateLabel_(bk.data[i][bk.col('수거일')]), photos: photos, weigh: weigh, loss: loss, lossKg: lossKg, exclKg: exclKg || '', lossUnit: lossUnitPrice_(fmtDate_(bk.data[i][bk.col('수거일')])), free: !!isFree };
   }
   return { ok: false, error: 'not_found' };
 }

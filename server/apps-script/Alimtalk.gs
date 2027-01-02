@@ -172,6 +172,7 @@ function alimSettled_(rid, lr, amount, why, noAcct) {
 function alimSettlePlan_(rid, lr, amount, why, noAcct) {   // noAcct: 카톡 예약(계좌 없음, 따로 이체) — 계좌 줄 있는 입금 예정 템플릿은 못 씀
   var r = bookRowByRid_(rid);
   if (!r) return { skip: 'no_booking' };
+  var lu = lossUnitPrice_(lr.date || r.date('수거일'));   // 2027-01-02: 수거일 기준 로스 단가(2026년 200원, 2027년부터 300원)
   var w = Math.round(((+lr.weight || 0) - (+lr.excl || 0) - (+lr.loss || 0)) * 100) / 100;   // 정산 중량 = 무게 - 무상제외 - 로스
   var c = alimConf_(), hasPhoto = typeof weighPhotos_ === 'function' && weighPhotos_(null, rid, '계량').length > 0, ph = r.get('연락처');
   var plan = function (kind, vars) { return { kind: kind, phone: ph, vars: vars }; };
@@ -186,7 +187,7 @@ function alimSettlePlan_(rid, lr, amount, why, noAcct) {   // noAcct: 카톡 예
     var sk = c.tpl(want) ? want : (c.tpl('settle') ? 'settle' : '');
     if (sk && (hasPhoto || noAcct)) {
       return plan(sk, { '#{수거중량}': String(gross), '#{무상제외}': String(ex), '#{정산중량}': String(w), '#{매입단가}': String(transferUnitPrice_()),
-        '#{로스}': String(lo), '#{로스금액}': Number(lo * lossUnitPrice_()).toLocaleString('ko-KR'), '#{매입금액}': Number(amount).toLocaleString('ko-KR'),
+        '#{로스}': String(lo), '#{로스금액}': Number(lo * lu).toLocaleString('ko-KR'), '#{매입금액}': Number(amount).toLocaleString('ko-KR'),
         '#{사진코드}': pickPhotoCode_(rid, true) });
     }
     if (noAcct) return { skip: 'settle_tpl' };   // 매입 정산 템플릿 승인 전 — 카톡 고객은 계좌 줄이 비게 되므로 안 보냄
@@ -195,7 +196,7 @@ function alimSettlePlan_(rid, lr, amount, why, noAcct) {   // noAcct: 카톡 예
       '#{은행}': r.get('은행'), '#{계좌끝4자리}': r.get('계좌번호').replace(/[^0-9]/g, '').slice(-4) };
     // 2026-11-17: 계량 사진이 있고 사진 템플릿이 있으면 [계량 사진 보기] 버튼·로스 차감 줄 있는 것으로
     if (c.tpl('paidPhoto') && typeof weighPhotos_ === 'function' && weighPhotos_(null, rid).length) {
-      vars['#{로스}'] = String(+lr.loss || 0); vars['#{로스단가}'] = String(lossUnitPrice_()); vars['#{사진코드}'] = pickPhotoCode_(rid, true);
+      vars['#{로스}'] = String(+lr.loss || 0); vars['#{로스단가}'] = String(lu); vars['#{사진코드}'] = pickPhotoCode_(rid, true);
       return plan('paidPhoto', vars);
     }
     return plan('paid', vars);

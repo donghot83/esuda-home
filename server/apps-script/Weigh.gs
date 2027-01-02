@@ -126,7 +126,7 @@ function weighListBuild_(date, R) {
       bags: rec.bags === '' || rec.bags == null ? '' : +rec.bags, weighed: !!rec.at, lossDone: !!rec.lossDone, loss: num(rec.loss), free: !!(x.rid && free[x.rid]),
       photos: pc[x.id] || { 계량: 0, 로스: 0 } };
   });
-  return { ok: true, date: date, label: R_dateLabel_(date), ledger: !!L.sh, exclCol: !!(L.cols && L.cols.excl), unit: transferUnitPrice_(), lossUnit: lossUnitPrice_(), items: items };
+  return { ok: true, date: date, label: R_dateLabel_(date), ledger: !!L.sh, exclCol: !!(L.cols && L.cols.excl), unit: transferUnitPrice_(), lossUnit: lossUnitPrice_(date), items: items };
 }
 
 function weighFind_(date, id) {

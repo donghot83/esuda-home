@@ -111,7 +111,7 @@ function createEnv(opts = {}) {
       openById: id => {
         if (opts.ledgerFail) throw new Error('ledger unavailable');
         const sheetsOf = id === 'LEDGER' ? ledgerSheets : (otherLedgers[id] = otherLedgers[id] || {});
-        return { getSheetByName: n => sheetsOf[n] || null, getSpreadsheetTimeZone: () => opts.ledgerTz || 'Asia/Seoul' };
+        return { getSheetByName: n => sheetsOf[n] || null, getSheets: () => Object.values(sheetsOf), getSpreadsheetTimeZone: () => opts.ledgerTz || 'Asia/Seoul' };
       },
       CopyPasteType: { PASTE_FORMAT: 'format' },
       create: n => { const s = makeSpreadsheet(n); created.push(s); return s; },
